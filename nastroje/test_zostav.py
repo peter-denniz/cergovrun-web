@@ -77,10 +77,10 @@ class TestZostav(unittest.TestCase):
     def test_iny_web_na_subdomene(self):
         with tempfile.TemporaryDirectory() as d:
             w = json.loads(json.dumps(self.adresy))
-            w["hreben"]["adresa"] = "https://behhrebenomcergova.cergovrun.sk/"
+            w["hreben"]["adresa"] = "https://hreben.example.sk/"
             out = zostav.zostav(Path(d), weby=w)
             text = (out["klub"] / "index.html").read_text(encoding="utf-8")
-            self.assertIn("https://behhrebenomcergova.cergovrun.sk/", text)
+            self.assertIn("https://hreben.example.sk/", text)
             self.assertNotIn(self.adresy["hreben"]["adresa"], text)
 
     def test_nahlad(self):
