@@ -24,7 +24,7 @@ Zoznam pretekov (pole objektov).
 | karta.zvyraznenie | {nadpis, meno, doplnok, cas, tempo} | Rekord alebo víťaz na karte |
 | karta.vysledky | {rok, url} | Odkaz na výsledky |
 | obcerstvovacky[] | {km_trasy, nazov, popis} | Občerstvovačky na mape a profile |
-| body_na_mape[] | {km_trasy, nazov, strana} | Ďalšie body na mape; strana `end` = popis vľavo |
+| body_na_mape[] | {km_trasy, nazov, strana} | Ďalšie body na mape; strana `end` = popis vľavo, `middle` = nad bodom |
 | start, ciel | text | Popis štartu a cieľa na mape (prázdny cieľ = rovnaký ako štart) |
 | propozicie[], doprava[] | {nazov, hodnota} | Riadky propozícií a dopravy |
 | harmonogram[] | {cas, popis} | Časový program |

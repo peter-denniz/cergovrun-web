@@ -1,29 +1,35 @@
 {
- "_popis": "Z čoho nastroje/zostav.py skladá weby. Kľúč = kľúč vo weby.json. priecinok = priečinok v dist/ (naň ukáže subdoména), nahlad = port pre nastroje/nahlad.py, subory = obsahové priečinky skopírované navyše. Stránka: vystup = cesta v hotovom webe, sablona/css/js = súbory v stranky/, rozsah = id obalu stránky, pod ktorý sa uzavrie jej CSS.",
+ "_popis": "Z čoho nastroje/zostav.py skladá weby. Kľúč = kľúč vo weby.json. priecinok = priečinok v dist/ (naň ukáže subdoména), nahlad = port pre nastroje/nahlad.py, subory = obsahové priečinky skopírované navyše, obrazok = náhľad pri zdieľaní (og:image) ako 'web cesta' (napr. 'klub galeria/x.jpg'), stránka ho môže prepísať. Stránka: vystup = cesta v hotovom webe, titul, popis = meta description a og:description, sablona/css/js = súbory v stranky/, rozsah = id obalu stránky, pod ktorý sa uzavrie jej CSS, chyba = stránka 404 (base od koreňa webu, noindex, .htaccess pre Apache).",
  "klub": {
   "priecinok": "cergovrun.sk",
   "nahlad": 8000,
   "subory": ["galeria"],
+  "obrazok": "klub galeria/ciel-skupina.jpg",
   "stranky": [
-   {"vystup": "index.html", "titul": "Čergovrun", "sablona": "klub/uvod.html", "css": [], "js": ["klub/uvod.js"]},
-   {"vystup": "novinky/index.html", "titul": "Čergovrun novinky", "sablona": "klub/novinky.html", "css": ["klub/novinky.css"], "rozsah": "v-novinky", "js": ["klub/novinky.js"]},
-   {"vystup": "klub/index.html", "titul": "O klube · Čergovrun", "sablona": "klub/klub.html", "css": ["klub/klub.css"], "rozsah": "v-klub", "js": ["klub/klub.js"]}
+   {"vystup": "index.html", "titul": "Čergovrun", "popis": "Bežecký klub Čergovrun: preteky Beh hrebeňom Čergova a Čergovský umirak, spoločné výbehy, novinky a galéria.", "sablona": "klub/uvod.html", "css": [], "js": ["klub/uvod.js"]},
+   {"vystup": "novinky/index.html", "titul": "Čergovrun novinky", "popis": "Novinky bežeckého klubu Čergovrun: výsledky pretekov, spoločné výbehy a dianie v klube.", "sablona": "klub/novinky.html", "css": ["klub/novinky.css"], "rozsah": "v-novinky", "js": ["klub/novinky.js"]},
+   {"vystup": "klub/index.html", "titul": "O klube · Čergovrun", "popis": "O bežeckom klube Čergovrun: kto sme, členstvo, spoločné výbehy, 2 % dane a kontakt.", "sablona": "klub/klub.html", "css": ["klub/klub.css"], "rozsah": "v-klub", "js": ["klub/klub.js"]},
+   {"vystup": "404.html", "titul": "Stránka sa nenašla · Čergovrun", "popis": "Stránka sa nenašla.", "sablona": "404.html", "chyba": true}
   ]
  },
  "hreben": {
   "priecinok": "behhrebenomcergova.cergovrun.sk",
   "nahlad": 8001,
   "subory": [],
+  "obrazok": "klub galeria/bezec-listie.jpg",
   "stranky": [
-   {"vystup": "index.html", "titul": "Beh hrebeňom Čergova · Čergovrun", "sablona": "pretek/pretek.html", "css": ["pretek/pretek.css"], "rozsah": "v-pretek", "js": ["pretek/pretek.js"]}
+   {"vystup": "index.html", "titul": "Beh hrebeňom Čergova · Čergovrun", "popis": "Beh hrebeňom Čergova: horský beh po hrebeni pohoria Čergov. Trať, propozície, harmonogram, výsledky a traťové rekordy.", "sablona": "pretek/pretek.html", "css": ["pretek/pretek.css"], "rozsah": "v-pretek", "js": ["pretek/pretek.js"]},
+   {"vystup": "404.html", "titul": "Stránka sa nenašla · Čergovrun", "popis": "Stránka sa nenašla.", "sablona": "404.html", "chyba": true}
   ]
  },
  "umirak": {
   "priecinok": "cergovskyumirak.cergovrun.sk",
   "nahlad": 8002,
   "subory": [],
+  "obrazok": "klub galeria/cesta-jesen.jpg",
   "stranky": [
-   {"vystup": "index.html", "titul": "Čergovský umirak · Čergovrun", "sablona": "pretek/pretek.html", "css": ["pretek/pretek.css"], "rozsah": "v-pretek", "js": ["pretek/pretek.js"]}
+   {"vystup": "index.html", "titul": "Čergovský umirak · Čergovrun", "popis": "Čergovský umirak: horský beh v pohorí Čergov. Trať, propozície, harmonogram, výsledky a traťové rekordy.", "sablona": "pretek/pretek.html", "css": ["pretek/pretek.css"], "rozsah": "v-pretek", "js": ["pretek/pretek.js"]},
+   {"vystup": "404.html", "titul": "Stránka sa nenašla · Čergovrun", "popis": "Stránka sa nenašla.", "sablona": "404.html", "chyba": true}
   ]
  }
 }

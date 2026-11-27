@@ -16,7 +16,9 @@ const zPreteku=(p,T)=>({
  harm:p.harmonogram.map(h=>[h.cas,h.popis]),trans:p.doprava.map(r=>[r.nazov,r.hodnota]),
  recs:{m:[p.rekordy.muzi.cas,p.rekordy.muzi.meno,p.rekordy.muzi.klub,p.rekordy.muzi.rok],z:[p.rekordy.zeny.cas,p.rekordy.zeny.meno,p.rekordy.zeny.klub,p.rekordy.zeny.rok]},
  arch:p.archiv.map(a=>[a.rocnik,datumSk(a.datum),a.v_cieli,[a.vitaz.meno,a.vitaz.cas],[a.vitazka.meno,a.vitazka.cas],a.vysledky]),
- orgs:p.organizatori.map(o=>[o.nazov,o.rola])
+ orgs:p.organizatori.map(o=>[o.nazov,o.rola]),
+ /* partneri sa hľadajú na ročník po poslednom odbehnutom (z archívu), nie podľa dátumu v prehliadači */
+ dalsi:Math.max(...p.archiv.map(a=>a.rocnik),new Date(p.datum).getFullYear()-1)+1
 });const $=id=>document.getElementById(id);
 const fmt=n=>n.toLocaleString("sk",{maximumFractionDigits:1});
 let R,M,idx=0;
@@ -35,10 +37,13 @@ function render(key){
  const t=R.track;M=buildMap(t,VSETKY_TRATE);
  const d=t.map((p,i)=>(i?"L":"M")+M.px(p[2]).toFixed(1)+" "+M.py(p[1]).toFixed(1)).join("");
  const at=km=>t.reduce((b,p)=>Math.abs(p[0]-km)<Math.abs(b[0]-km)?p:b);
- const lab=(p,txt,dx=12,dy=5,side)=>{const x=M.px(p[2]),anchor=side||(x>M.W*.75?"end":"start");return `<text x="${(x+(anchor==="end"?-dx:dx)).toFixed(1)}" y="${(M.py(p[1])+dy).toFixed(1)}" text-anchor="${anchor}">${txt}</text>`};
+ /* side: start = popis vpravo, end = vľavo, middle = nad bodom */
+ const lab=(p,txt,dx=12,dy=5,side)=>{const x=M.px(p[2]),anchor=side||(x>M.W*.75?"end":"start"),ox=anchor==="middle"?0:anchor==="end"?-dx:dx,oy=anchor==="middle"?-22:dy;return `<text x="${(x+ox).toFixed(1)}" y="${(M.py(p[1])+oy).toFixed(1)}" text-anchor="${anchor}">${txt}</text>`};
+ /* vrcholy pred občerstvovačkami, aby popis občerstvovačky ležal nad bodom vrcholu (Lazy pri Minčole) */
  let marks="";
- R.aids.forEach((a,n)=>{const p=at(a[0]);marks+=`<g class="aid"><circle cx="${M.px(p[2]).toFixed(1)}" cy="${M.py(p[1]).toFixed(1)}" r="7"/>${lab(p,(n+1)+" · "+a[1])}</g>`});
- R.pts.forEach(a=>{const p=at(a[0]);marks+=`<g class="pt"><circle cx="${M.px(p[2]).toFixed(1)}" cy="${M.py(p[1]).toFixed(1)}" r="5"/>${lab(p,a[1],10,-10,a[2])}</g>`});
+ R.pts.forEach(a=>{const p=at(a[0]);marks+=`<g class="pt"><circle cx="${M.px(p[2]).toFixed(1)}" cy="${M.py(p[1]).toFixed(1)}" r="5"/>${lab(p,esc(a[1]),10,-10,a[2])}</g>`});
+ /* názov občerstvovačky (.nm) sa na mobile skryje, ostane číslo; názvy sú v zozname pod profilom */
+ R.aids.forEach((a,n)=>{const p=at(a[0]);marks+=`<g class="aid"><circle cx="${M.px(p[2]).toFixed(1)}" cy="${M.py(p[1]).toFixed(1)}" r="7"/>${lab(p,`${n+1}<tspan class="nm"> · ${esc(a[1])}</tspan>`)}</g>`});
  const s=t[0],f=t[t.length-1];
  marks+=`<g class="pt"><circle cx="${M.px(s[2]).toFixed(1)}" cy="${M.py(s[1]).toFixed(1)}" r="6"/>${lab(s,R.start,12,18)}</g>`;
  if(R.finish)marks+=`<g class="pt"><circle cx="${M.px(f[2]).toFixed(1)}" cy="${M.py(f[1]).toFixed(1)}" r="6"/>${lab(f,R.finish,12,18)}</g>`;
@@ -49,7 +54,7 @@ function render(key){
  const km=f[0],E0=400,E1=1200,X=k=>k/km*1000,Y=e=>(1-(e-E0)/(E1-E0))*100;
  const line=t.map((p,i)=>(i?"L":"M")+X(p[0]).toFixed(1)+" "+Y(p[3]).toFixed(2)).join("");
  let g="";for(const e of [600,800,1000])g+=`<div class="g" style="top:${Y(e)}%"><span>${fmt(e)} m</span></div>`;
- R.aids.forEach((a,n)=>{const l=X(at(a[0])[0])/10;g+=`<div class="aidl${l>80?" r":""}" style="left:${l}%"><span>${n+1} · ${a[1]}</span></div>`});
+ R.aids.forEach((a,n)=>{const l=X(at(a[0])[0])/10;g+=`<div class="aidl${l>80?" r":""}" style="left:${l}%"><span>${n+1}<i> · ${esc(a[1])}</i></span></div>`});
  $("prof").innerHTML=g+`<svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><path class="area" d="${line}L1000 100L0 100Z"/><path class="ln" d="${line}"/></svg><div class="curl" id="curl"></div><div class="kms"><span>0 km</span><span>${Math.round(km/2)} km</span><span>${fmt(km)} km</span></div>`;
  $("aids").innerHTML=R.aids.map((a,n)=>`<div><b>${n+1}</b><span><strong>${a[1]}</strong>${a[2]}</span></div>`).join("");
  $("pos").max=t.length-1;setIdx(0);
@@ -62,7 +67,7 @@ function render(key){
  const rc=(r,l)=>`<div class="rec"><span class="lab">${l}</span><b>${r[0]}</b><span><strong>${r[1]}</strong> · ${r[2]} · ${r[3]}</span></div>`;
  $("recs").innerHTML=rc(R.recs.m,"Muži")+rc(R.recs.z,"Ženy");
  $("arch").innerHTML=R.arch.map(a=>`<tr><td class="y">${a[0]}</td><td>${a[1]}</td><td>${a[2]}</td><td>${a[3][0]}<small>${a[3][1]}</small></td><td>${a[4][0]}<small>${a[4][1]}</small></td><td>${a[5]?`<a href="${esc(a[5])}">Výsledky</a>`:""}</td></tr>`).join("");
- $("orgs").innerHTML=R.orgs.map(o=>`<div><b>${o[0]}</b><span>${o[1]}</span></div>`).join("")+`<div class="empty">Miesto pre partnerov ${new Date().getFullYear()+1}</div>`;
+ $("orgs").innerHTML=R.orgs.map(o=>`<div><b>${o[0]}</b><span>${o[1]}</span></div>`).join("")+`<div class="empty">Miesto pre partnerov ${R.dalsi}</div>`;
  $("contact").textContent=KONTAKT?`Kontakt: ${KONTAKT.meno} · ${KONTAKT.telefon}`:"";
 }
 

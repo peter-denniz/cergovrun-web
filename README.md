@@ -20,12 +20,11 @@ CSS podstránok sa pri zostavení uzavrie pod obal stránky (`#v-pretek …`), p
 
 ## Zostavenie a náhľad
 ```
-
+python nastroje/zostav.py
 ```
 vytvorí `dist/cergovrun.sk/`, `dist/behhrebenomcergova.cergovrun.sk/` a `dist/cergovskyumirak.cergovrun.sk/`.
 Každý priečinok je samostatný (spoločné súbory aj dáta), subdoména naň môže ukazovať priamo.
 
-```
 ### Náhľad na Netlify
 https://cergovrun.netlify.app/ je jeden web: klub na koreni, preteky v `/beh-hrebenom-cergova/` a `/cergovsky-umirak/`
 (adresy vo `weby.netlify.json`). Netlify ho zostaví podľa `netlify.toml`; lokálne to isté urobí

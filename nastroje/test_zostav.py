@@ -1,4 +1,4 @@
-import json, sys, tempfile, unittest
+import json, re, sys, tempfile, unittest
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import zostav
@@ -73,6 +73,39 @@ class TestZostav(unittest.TestCase):
         for line in text.read_text(encoding="utf-8").splitlines():
             if line and not line.startswith("@") and line != "}":
                 self.assertTrue(line.startswith("#v-pretek "))
+
+    def test_popis_a_nahlad_pri_zdielani(self):
+        klub = self.adresy["klub"]["adresa"]
+        for web in self.weby:
+            for s in self.stranky[web]["stranky"]:
+                text = self.html(web, s["vystup"])
+                self.assertIn('<meta name="description" content="', text)
+                self.assertIn('<link rel="icon" href="spolocne/grafika/favicon.svg"', text)
+                # og:image musí byť absolútna adresa obrázka, ktorý v hotovom klube existuje
+                obr = re.search(r'<meta property="og:image" content="([^"]+)"', text).group(1)
+                self.assertTrue(obr.startswith(klub), obr)
+                self.assertTrue((self.weby["klub"] / obr[len(klub):]).exists(), obr)
+        self.assertIn(f'<meta property="og:url" content="{klub}novinky/">', self.html("klub", "novinky/index.html"))
+        hreben = self.adresy["hreben"]["adresa"]
+        self.assertIn(f'<meta property="og:url" content="{hreben}">', self.html("hreben"))
+        self.assertTrue((self.weby["klub"] / "spolocne" / "grafika" / "favicon.svg").exists())
+
+    def test_stranka_404(self):
+        for web, folder in self.weby.items():
+            text = self.html(web, "404.html")
+            self.assertIn('<base href="/">', text)
+            self.assertIn('<meta name="robots" content="noindex">', text)
+            self.assertIn(self.adresy["klub"]["adresa"], text)
+            self.assertEqual((folder / ".htaccess").read_text(encoding="utf-8"), "ErrorDocument 404 /404.html\n")
+        self.assertNotIn("noindex", self.html("klub"))
+
+    def test_404_v_podpriecinku(self):
+        # na Netlify je pretek v /beh-hrebenom-cergova/, base stránky 404 musí ukazovať tam
+        weby = zostav.nacitaj(zostav.KOREN / "weby.netlify.json")
+        with tempfile.TemporaryDirectory() as d:
+            out = zostav.zostav(Path(d), weby=weby)
+            text = (out["hreben"] / "404.html").read_text(encoding="utf-8")
+            self.assertIn('<base href="/beh-hrebenom-cergova/">', text)
 
     def test_iny_web_na_subdomene(self):
         with tempfile.TemporaryDirectory() as d:

@@ -91,15 +91,34 @@ def dopln(text: str, hodnoty: dict, weby: dict) -> str:
     return ZNACKA.sub(nahrad, text)
 
 
-def stranka(ram: str, web: str, s: dict, weby: dict, zdroj: Path) -> str:
+def absolutna(weby: dict, cesta: str) -> str:
+    """'klub galeria/x.jpg' -> úplná adresa súboru na webe klub (pre og:image, ktorý musí byť absolútny)."""
+    web, _, subor = cesta.partition(" ")
+    if web not in weby:
+        raise KeyError(f"neznámy web v adrese obrázka: {cesta}")
+    return weby[web]["adresa"] + subor
+
+
+def stranka(ram: str, web: str, s: dict, weby: dict, zdroj: Path, obrazok: str = "") -> str:
     hlbka = s["vystup"].count("/")
     weby_json = json.dumps(weby, ensure_ascii=False).replace("</", "<\\/")
     obsah = (zdroj / "stranky" / s["sablona"]).read_text(encoding="utf-8")
+    adresa = weby[web]["adresa"]
+    if s.get("chyba"):
+        # stránku chyby server vráti na ľubovoľnej adrese, preto relatívne cesty berie od koreňa webu
+        base = f'<base href="{html.escape(urlsplit(adresa).path or "/")}">\n'
+    else:
+        # stránka v podpriečinku (novinky/) berie spoločné súbory a dáta z koreňa webu
+        base = f'<base href="{"../" * hlbka}">\n' if hlbka else ""
+    obrazok = s.get("obrazok", obrazok)
     hodnoty = {
         "web": web,
         "titul": html.escape(s["titul"]),
-        # stránka v podpriečinku (novinky/) berie spoločné súbory a dáta z koreňa webu
-        "base": f'<base href="{"../" * hlbka}">\n' if hlbka else "",
+        "popis": html.escape(s["popis"]),
+        "hlava": '<meta name="robots" content="noindex">\n' if s.get("chyba") else "",
+        "adresa": html.escape(adresa + re.sub(r"(^|/)index\.html$", r"\1", s["vystup"])),
+        "obrazok": html.escape(absolutna(weby, obrazok)) if obrazok else "",
+        "base": base,
         "css": "".join(f'<link rel="stylesheet" href="stranky/{c}">\n' for c in s.get("css", [])),
         "obsah": dopln(obsah, {}, weby),
         "weby": weby_json,
@@ -137,7 +156,10 @@ def zostav(ciel: Path = KOREN / "dist", nahlad: bool = False, zdroj: Path = KORE
                 zapis(von / "stranky" / c, css)
             for j in s.get("js", []):
                 zapis(von / "stranky" / j, (zdroj / "stranky" / j).read_text(encoding="utf-8"))
-            zapis(von / s["vystup"], stranka(ram, web, s, weby, zdroj))
+            zapis(von / s["vystup"], stranka(ram, web, s, weby, zdroj, conf.get("obrazok", "")))
+            if s.get("chyba"):
+                # Apache (Websupport) vráti pri neexistujúcej adrese túto stránku; Netlify berie 404.html sám
+                zapis(von / ".htaccess", f"ErrorDocument 404 /{s['vystup']}\n")
         hotove[web] = von
     return hotove
 
