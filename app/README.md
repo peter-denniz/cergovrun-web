@@ -9,6 +9,7 @@ do webrootu pôjde len tenký `admin/index.php` a `api/vyzvy/index.php` (kroky 2
 | `app/bootstrap.php` | kontrola PHP 8.3+, autoloader tried `Cergovrun\*` z `app/src/` (server nepotrebuje Composer) |
 | `app/src/Konfig.php` | načíta `config/config.php` (iná cesta: premenná `CERGOVRUN_CONFIG`) |
 | `app/src/Db.php` | PDO: utf8mb4, výnimky, prepared statements bez emulácie, prísny `sql_mode`, čas v UTC |
+| `app/src/Prostredie.php` | `Prostredie::over()` na začiatku webových vstupov: chýbajúce `pdo_mysql`, `mbstring` alebo `sodium` = jasná chyba (bez záložného riešenia) |
 | `app/src/Migracie.php` | spúšťač migrácií, evidencia v `adm_migracie` |
 | `app/migracie/NNNN_nazov.sql` | migrácie, spúšťajú sa v poradí názvu |
 | `app/migruj.php` | `php app/migruj.php` spustí nespustené migrácie (len z príkazového riadku) |
