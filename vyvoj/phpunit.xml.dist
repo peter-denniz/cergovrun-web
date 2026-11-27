@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="tests/bootstrap.php"
+         colors="true"
+         cacheDirectory=".phpunit.cache"
+         failOnWarning="true"
+         failOnRisky="true">
+    <testsuites>
+        <testsuite name="cergovrun">
+            <directory>tests</directory>
+        </testsuite>
+    </testsuites>
+    <php>
+        <!-- Testovacia DB sa pri teste ZMAŽE a vytvorí nanovo; názov musí končiť na _test. -->
+        <env name="CERGOVRUN_TEST_DB_HOST" value="127.0.0.1" force="false"/>
+        <env name="CERGOVRUN_TEST_DB_PORT" value="3307" force="false"/>
+        <env name="CERGOVRUN_TEST_DB_NAZOV" value="cergovrun_test" force="false"/>
+        <env name="CERGOVRUN_TEST_DB_POUZIVATEL" value="root" force="false"/>
+        <env name="CERGOVRUN_TEST_DB_HESLO" value="" force="false"/>
+    </php>
+</phpunit>

@@ -1,0 +1,37 @@
+{
+    "name": "peter-denniz/cergovrun-web",
+    "description": "Administrácia a API Výziev webu Čergovrun (PHP). Composer je len na vývoj a testy, server ho nepotrebuje. Je v priečinku vyvoj/, lebo Netlify pri composer.json v koreni spúšťa composer install.",
+    "type": "project",
+    "license": "proprietary",
+    "require": {
+        "php": ">=8.3",
+        "ext-pdo": "*",
+        "ext-pdo_mysql": "*",
+        "ext-mbstring": "*"
+    },
+    "suggest": {
+        "ext-sodium": "Výzvy šifrujú tokeny Stravy (sodium_crypto_secretbox); na Websuporte overiť v kroku 0. Lokálne ho blokuje Smart App Control."
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^12.5"
+    },
+    "autoload": {
+        "psr-4": {
+            "Cergovrun\\": "../app/src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Cergovrun\\Testy\\": "tests/"
+        }
+    },
+    "config": {
+        "platform": {
+            "php": "8.3.0"
+        },
+        "sort-packages": true
+    },
+    "scripts": {
+        "test": "phpunit"
+    }
+}
