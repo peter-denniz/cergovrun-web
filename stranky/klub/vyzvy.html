@@ -1,0 +1,82 @@
+<main id="v-vyzvy">
+ <!-- Výzva Behaj Čergov: mapa, verejný rebríček, moje čísla a formulár. Logika a dáta v spolocne/bloky/vyzvy.js.
+      Na náhľade bez Stravy a backendu; na ostrom webe API /api/vyzvy/ (kontrakt v zadanie-vyzvy.md). -->
+ <section class="band wrap vyzvy" id="vyzvy" data-api="/api/vyzvy/" aria-labelledby="vh">
+  <div class="shead"><h1 id="vh" class="h2">Behaj Čergov</h1><span class="lab">Výzva klubu · km a výškové metre v Čergove <span class="tag">ukážka</span></span></div>
+
+  <div class="stage">
+   <div class="mapcol">
+    <div class="mapbox">
+     <canvas id="vMap" aria-label="Mapa územia výzvy Čergov s hranicou, vrcholmi a traťami pretekov"></canvas>
+     <button type="button" class="mburger" id="vBurg" aria-label="Otvoriť menu mapy" aria-expanded="false" aria-controls="vPanel"><i></i><i></i><i></i></button>
+     <div class="mpanel" id="vPanel" hidden>
+      <h4>Mapa výzvy</h4>
+      <div class="psec">
+       <label class="heatt"><input type="checkbox" id="tHeat"><span><b>Moja heatmapa</b><small>Tvoje aktivity zo Stravy v Čergove</small></span></label>
+       <div class="seg" id="vPer" role="group" aria-label="Obdobie heatmapy a mojich čísel">
+        <button type="button" data-p="w" aria-pressed="false">Týždeň</button><button type="button" data-p="m" aria-pressed="true">Mesiac</button><button type="button" data-p="y" aria-pressed="false">Rok</button></div>
+       <p class="hmsg" id="heatMsg" hidden></p>
+      </div>
+      <div class="psec"><div class="lab" style="margin-bottom:8px">Vrstvy</div><div class="chips" id="vChips"></div></div>
+     </div>
+     <div class="scale" id="vScale"><i></i><span></span></div>
+     <div class="zoom"><button type="button" id="vZin" aria-label="Priblížiť">+</button><button type="button" id="vZout" aria-label="Oddialiť">−</button><button type="button" id="vZall" aria-label="Celé územie" style="font-size:17px">⤢</button></div>
+     <div class="load" id="vLoad">Rozkladám Čergov…</div>
+    </div>
+    <div class="legend">
+     <span><i class="d"></i>Hranica výzvy</span><span><i></i>Beh hrebeňom</span><span><i class="u"></i>Čergovský umirak</span><span><i class="h"></i>Moja heatmapa (po pripojení Stravy)</span>
+    </div>
+    <p class="fine">Terén: DMR 3.5 (10 m) © ÚGKK SR, CC BY 4.0 · vrcholy, chodníky, lesy a budovy © prispievatelia OpenStreetMap · vrstevnice a chodníky zapneš v menu mapy · ťahaj a približuj kolieskom alebo prstami.</p>
+   </div>
+
+   <div class="lbx" aria-labelledby="lbh">
+    <div class="mh"><span class="lab">Verejný rebríček</span><span class="tag">ukážka</span></div>
+    <h2 id="lbh" class="lbt">Kto má najviac Čergova v nohách</h2>
+    <p class="fine" style="margin:0 0 14px">Čísla zapisujú bežci sami cez formulár nižšie. Zo Stravy sa do rebríčka nič neprenáša. 1. januára sa rebríček vynuluje.</p>
+    <div class="ctl">
+     <div class="seg" id="lbPer" role="group" aria-label="Obdobie rebríčka">
+      <button type="button" data-p="w" aria-pressed="false">Týždeň</button><button type="button" data-p="m" aria-pressed="true">Mesiac</button><button type="button" data-p="y" aria-pressed="false">Rok</button></div>
+     <div class="seg two" id="lbMet" role="group" aria-label="Poradie podľa">
+      <button type="button" data-m="km" aria-pressed="true">km</button><button type="button" data-m="el" aria-pressed="false">výškové m</button></div>
+    </div>
+    <div class="sum" aria-live="polite"><span id="lbWhen">Spoločne</span><span><b id="sKm">0</b> km · <b id="sEl">0</b> m</span></div>
+    <div class="tbl"><table class="rb"><thead><tr><th scope="col">#</th><th scope="col">Meno</th><th scope="col">km</th><th scope="col">výškové m</th></tr></thead><tbody id="lbBody"></tbody></table></div>
+    <p class="fine">Mená a čísla na náhľade sú vymyslené. Na ostrom webe ich admin môže skryť alebo zmazať.</p>
+   </div>
+  </div>
+
+  <div class="duo">
+   <div class="mine" aria-live="polite">
+    <div class="mh"><span class="lab">Moje čísla v Čergove · vidíš ich len ty</span><span class="tag" id="mPer"></span></div>
+    <div class="board" id="stats"></div>
+    <button type="button" class="strava" id="mBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.4 17.9l-2.1-4.1h-3l5.1 10 5-10h-3zM10.2 0L3.4 13.8h4.1l2.7-5.4 2.7 5.4h4.1z"/></svg>Connect with Strava</button>
+    <p class="fine" id="mNote">Rátajú sa len úseky vo vnútri hranice: beh, trail, chôdza, turistika a skialp. Svoje čísla vidíš iba ty. Obdobie zmeníš v menu mapy.</p>
+    <p class="pwd">Powered by <b>STRAVA</b></p>
+   </div>
+
+   <form class="zap" id="zap" novalidate aria-labelledby="zh">
+    <div><span class="lab">Zapíš sa</span><h3 id="zh">Pridaj svoje čísla</h3>
+     <p class="lead">Čísla prepíš sám z karty Moje čísla vedľa formulára. Ďalšie odoslanie za to isté obdobie prepíše tvoj predošlý záznam.</p></div>
+    <div class="fld"><label for="fName">Meno v rebríčku</label><input id="fName" name="meno" autocomplete="nickname" maxlength="40" required><small>Ukáže sa verejne. Stačí meno a začiatočné písmeno priezviska.</small></div>
+    <div class="fld"><label for="fPer">Obdobie</label><select id="fPer" name="obdobie"><option value="w"></option><option value="m" selected></option><option value="y"></option></select></div>
+    <div class="pair">
+     <div class="fld"><label for="fKm">km v Čergove</label><input id="fKm" name="km" type="text" inputmode="decimal" autocomplete="off" placeholder="napr. 12,5"><small id="capKm"></small></div>
+     <div class="fld"><label for="fEl">výškové metre</label><input id="fEl" name="vyskove_m" type="number" inputmode="numeric" min="0" step="1"><small id="capEl"></small></div>
+    </div>
+    <div class="hp" aria-hidden="true"><label for="fWeb">Web</label><input id="fWeb" name="web" tabindex="-1" autocomplete="off"></div>
+    <label class="ok"><input type="checkbox" id="fOk" name="suhlas"><span>Súhlasím so zverejnením mena a čísel v rebríčku Behaj Čergov. Záznam môžem kedykoľvek zmazať.</span></label>
+    <p class="err" id="fErr" role="alert"></p><p class="msg" id="fMsg" role="status"></p>
+    <button type="submit" class="cta send">Odoslať</button>
+    <button type="button" class="del" id="fDel" hidden>Zmazať môj záznam za toto obdobie</button>
+    <p class="fine" style="margin:0">Na ostrom webe sa dá odoslať až po pripojení Stravy. Tvoje Strava ID slúži len na to, aby sme pri ďalšom odoslaní prepísali správny záznam. Na náhľade sa nič nikam neodosiela.</p>
+   </form>
+  </div>
+ </section>
+</main>
+
+<footer class="wrap">
+ <div class="foot">
+  <span>Čergovrun · Čergov v nohách. Šicko do kopca.</span>
+  <a href="{{odkaz klub}}">Späť na úvod</a>
+ </div>
+</footer>

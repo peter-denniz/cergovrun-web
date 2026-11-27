@@ -37,9 +37,4 @@ function zvacsenie(fotky){
  });
  d.addEventListener("keydown",e=>{if(e.key==="ArrowLeft")ukaz(i-1);else if(e.key==="ArrowRight")ukaz(i+1)});
 }
-
-/* Prototyp: pripojenie Stravy zatiaľ nefunguje, tlačidlo len vysvetlí ďalší krok */
-document.querySelectorAll(".strava").forEach(b=>b.addEventListener("click",()=>{
- const n=b.nextElementSibling;if(n)n.textContent="V prototype je pripojenie len naznačené. Na ostrom webe ťa tlačidlo presmeruje na Stravu, kde dáš súhlas. Jedno pripojenie platí pre obe výzvy.";
-}));
 })();

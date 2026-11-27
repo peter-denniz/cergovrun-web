@@ -16,45 +16,19 @@
   <div class="news" id="uNovinky"></div>
  </section>
 
- <!-- Výzvy zatiaľ skryté (nie je isté, či budú v prvej verzii webu); zobrazia sa odstránením hidden tu aj v menu v spolocne/ram.html -->
- <section class="band wrap" id="challenge" hidden>
-  <div class="shead"><h2>Výzvy</h2><span class="lab">Celý rok, cez Stravu</span></div>
+ <!-- Upútavka na výzvu Behaj Čergov; celá výzva (mapa, rebríček, formulár) je na stránke vyzvy/. Prvú trojku dopĺňa spolocne/bloky/vyzvy.js. -->
+ <section class="band wrap" id="challenge">
+  <div class="shead"><h2>Výzvy</h2><a class="ghost" href="{{odkaz klub vyzvy/}}">Celá výzva a mapa</a></div>
   <div class="chal">
    <div>
-    <span class="lab">Celoročná výzva</span>
-    <h2>Zbieraj kilometre na trati.</h2>
-    <p>Netreba dať celý hrebeň naraz. Každý kúsok trate Behu hrebeňom aj Umiraku, ktorý počas roka prebehneš, sa ti pripočíta.</p>
-    <button type="button" class="strava">Pripojiť Stravu</button>
-    <p class="fine">Z aktivít porovnáme len trasu s traťami pretekov. Svoje kilometre vidíš iba ty.</p>
+    <span class="lab">Výzva Behaj Čergov</span>
+    <h2>Každý kilometer v&nbsp;Čergove sa ráta.</h2>
+    <p>Zbieraj kilometre a výškové metre v&nbsp;celom pohorí, od údolí po Minčol. Svoje čísla zo Stravy vidíš len ty, do verejného rebríčka ich zapíšeš sám.</p>
+    <a class="cta" href="{{odkaz klub vyzvy/}}">Zapoj sa do výzvy</a>
    </div>
    <div>
-    <div class="lab" style="margin-bottom:12px">Tvoj rok na tratiach <span class="tag">ukážka</span></div>
-    <div class="board">
-     <div class="row"><span></span><b>84,3 km</b><span>spolu na tratiach</span></div>
-    </div>
-    <div class="cover">
-     <div><span>Beh hrebeňom</span><span>22,4 z 31,7 km</span></div>
-     <i style="--p:71%"></i>
-     <div><span>Čergovský umirak</span><span>12,1 z 28,9 km</span></div>
-     <i style="--p:42%"></i>
-    </div>
-   </div>
-  </div>
-
-  <div class="chal chal2">
-   <div>
-    <span class="lab">Strava klub Čergovrun</span>
-    <h2>Koľko Minčolov máš v&nbsp;nohách?</h2>
-    <p>Každý výškový meter sa ráta, aj ten v blate. Pripoj Stravu a spočítame ti stúpanie za celý rok v Minčoloch.</p>
-    <button type="button" class="strava" id="stravaBtn">Pripojiť Stravu</button>
-    <p class="fine" id="stravaNote">Čítame len stúpanie tvojich aktivít. Svoje Minčoly vidíš iba ty a Stravu môžeš kedykoľvek odpojiť.</p>
-   </div>
-   <div>
-    <div class="board">
-     <div class="row"><span></span><b>1 157 m</b><span>1 Minčol</span></div>
-     <div class="row"><span></span><b>7,6 Minčola</b><span>1 Everest, 8 849 m</span></div>
-     <div class="row"><span></span><b>Tvoj rok</b><span>po pripojení Stravy</span></div>
-    </div>
+    <div class="lab" style="margin-bottom:12px">Rebríček · <span id="vTopKedy">tento mesiac</span> <span class="tag">ukážka</span></div>
+    <table class="vtop"><tbody id="vTop"></tbody></table>
    </div>
   </div>
  </section>
