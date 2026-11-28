@@ -25,6 +25,31 @@ do webrootu pôjde len tenký `admin/index.php` a `api/vyzvy/index.php` (kroky 2
   pri každej tabuľke, bez natívneho `JSON` (dáta sú `TEXT`), bez syntaxe len jednej z databáz, bez pomenovaných časových pásiem.
 - DDL sa nedá vrátiť: pri chybe v polovici migrácie treba DB opraviť ručne (alebo z testov zistiť chybu skôr).
 
+## Lokálny test (krátko)
+Prvé nastavenie raz podľa „Lokálne prostredie“ nižšie (Composer, `config/config.php`, DB `cergovrun_lokal_test`). Potom stačí
+jeden príkaz z priečinka repa (spustí MySQL, ak nebeží, migrácie, pri prázdnej DB import `data/*.json` a server):
+```powershell
+powershell -ExecutionPolicy Bypass -File vyvoj\spusti-lokalne.ps1
+```
+Testovací účet (heslo sa vypíše len do konzoly, nikam ho nekopírovať do repa ani chatu):
+```powershell
+& "$env:USERPROFILE\Documents\Claude Projects\Simulácie a kalkulácie\tools\php\php.exe" app\vytvor-admina.php test@cergovrun.test "Test" --vygeneruj
+```
+Otvor `http://127.0.0.1:8080/admin/` (zverejnený web: `http://127.0.0.1:8080/web/`) a vyskúšaj:
+1. **Novinky:** nový článok → Náhľad → Zverejniť; článok je na `web/cergovrun.sk/novinky/`. „Zverejniť web znova“ vygeneruje všetko.
+2. **Fotky, Galéria, Súbory:** nahrať JPEG (zmenší sa, EXIF/GPS preč), poradie v galérii, PDF/GPX na stiahnutie.
+3. **Preteky:** Beh hrebeňom – vyplniť aspoň jeden EN text a Zverejniť → vznikne `…/en/` a na SK stránke prepínač **EN** (bez EN textov
+   anglická verzia ani prepínač nie sú, to je zámer).
+4. **Výzvy:** názov a text výzvy, „aktívna“ → Uložiť a zverejniť; nadpis sa zmení v upútavke na úvode a na `vyzvy/`. Rebríček je lokálne
+   prázdny (záznamy pribudnú až cez API so Stravou); Skryť/Zmazať pokrývajú testy.
+5. **Vzhľad webu:** menu (pridať, ↑ ↓, odobrať, EN názov), spoločná pätička → uložiť → web; „Vrátiť pôvodné“ vráti šablónu.
+6. **História, Zálohy:** Vrátiť zmenu článku, Zálohovať teraz, Stiahnuť.
+7. **Používatelia:** pozvať redaktora (odkaz v `vyvoj\posta\posta.txt`), prihlásiť ho – menu bez Používateľov, Pretekov a Vzhľadu.
+
+Lokálne obmedzenia: MySQL namiesto MariaDB, bez rozšírenia sodium, e-maily len do súboru, záloha bez cronu, Strava/API Výziev nie je
+pripojené. Overené v prehliadači 28. 11. 2026 (orchestrátor): všetky obrazovky admina na 800 px a 375 px (bez vodorovného posúvania),
+web `vyzvy/` bez chýb v konzole.
+
 ## Lokálne prostredie (Windows, prenosné, bez inštalácie)
 Nástroje sú v `Claude Projects\Simulácie a kalkulácie\tools\` (nie sú na PATH):
 `php\php.exe` (PHP 8.3.37 NTS), `composer\composer.phar` (2.11.3), `mysql\` (MySQL 8.4.13, `my.ini`: 127.0.0.1:3307,

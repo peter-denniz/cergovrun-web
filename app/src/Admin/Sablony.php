@@ -87,7 +87,7 @@ final class Sablony
             . 'main{max-width:62rem;margin:1.5rem auto;padding:0 1rem}'
             . 'header{display:flex;gap:1rem;align-items:center;flex-wrap:wrap;padding:.6rem 1rem;background:#1f4d2b;color:#fff}'
             . 'header nav{flex:1;display:flex;gap:.3rem;flex-wrap:wrap}header a{color:#fff;text-decoration:none;padding:.3rem .6rem;border-radius:5px}'
-            . 'header a:hover,header a[aria-current]{background:#ffffff26}.kto{font-size:.9rem;opacity:.9}'
+            . 'header a:hover,header a[aria-current]{background:#ffffff26}.kto{font-size:.9rem;opacity:.9}header button{color:#1f4d2b}'
             . 'form.ram{background:#fff;padding:1.2rem;border-radius:8px;display:grid;gap:.7rem;max-width:24rem}'
             . 'label{display:grid;gap:.25rem}input,select,button,textarea{font:inherit;padding:.45rem}'
             . 'button,.tlacidlo{cursor:pointer;border:1px solid #9aa79c;background:#fff;border-radius:6px;color:inherit;text-decoration:none;padding:.45rem .8rem;display:inline-block}'
