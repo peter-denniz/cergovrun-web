@@ -355,7 +355,7 @@ final class PretekyAkcie
         $obsah = $sprava . SablonaPreteku::formular($this->cesta, $this->relacia->csrfToken(), $model, $chyby,
             ['id' => $pretek['id'], 'kluc' => $pretek['kluc'], 'stav' => $pretek['stav'], 'verzia' => $pretek['verzia'], 'ma_koncept' => $pretek['ma_koncept']],
             $en, $this->gpxSubory(), $nahlady, $this->preteky->trasy(), $pridany, Roly::smie((string) ($ja['rola'] ?? ''), 'preteky_zmazat'),
-            $pridany ? $this->zverejnenie->adresaWebu($pretek['kluc']) : '');
+            $pridany ? $this->zverejnenie->adresaWebu($pretek['kluc']) : '', Roly::smie((string) ($ja['rola'] ?? ''), 'historia'));
         $titul = 'Pretek: ' . (string) ($model['sk']['nazov'] !== '' ? $model['sk']['nazov'] : $pretek['kluc']);
         return $this->stranka($titul, $obsah, $ja, $status, ['riadky.js']);
     }

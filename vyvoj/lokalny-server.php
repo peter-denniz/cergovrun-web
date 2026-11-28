@@ -54,6 +54,9 @@ if ($cesta === '/admin/nahravanie.js' && $vydaj(dirname(__DIR__) . '/admin', 'na
 if ($cesta === '/admin/riadky.js' && $vydaj(dirname(__DIR__) . '/admin', 'riadky.js')) {
     return true;
 }
+if (($cesta === '/admin/lista.js' || $cesta === '/admin/lista.css') && $vydaj(dirname(__DIR__) . '/admin', basename($cesta))) {
+    return true;
+}
 if ($cesta === '/web') {
     header('Location: /web/', true, 302);
     return true;

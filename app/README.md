@@ -175,6 +175,10 @@ Potrebné: `app\migruj.php` (migrácia `0007`), importované `data/*.json` a adm
   text. Anglická stránka `…/en/` sa vygeneruje pri zverejnení, keď je vyplnený aspoň jeden EN text (inak `/en/` nevznikne a web je
   bajtovo ako bez EN). Čergovský umirak EN verziu nemá. Anglické pevné texty stránky sú v slovníku `TEXT_EN` v `stranky/pretek/pretek.js`.
 - Prvky formulára: `admin/riadky.js` (tlačidlo „Pridať riadok“). Lokálny server ho vydáva na `/admin/riadky.js`.
+- Pravá lišta editorov (`Admin\Lista`, `admin/lista.css`, `admin/lista.js`; CSP `style-src 'self'`): Novinky, Stránky, vlastná stránka,
+  Preteky, Galéria, Vzhľad webu, Výzvy. Tlačidlá Uložiť / Náhľad / Zverejniť sú v lište s atribútom `form="…"` (POST je rovnaký ako predtým),
+  malé formuláre (Zahodiť, Skryť, Zmazať s potvrdením) sú v lište celé. Stav, „Neuložené zmeny“ (+ varovanie pri odchode), odkazy na náhľad,
+  web a Históriu. Pod 900 px pruh dole, „Ďalšie akcie“ zbalené. Vzhľad webu má jednu lištu s tlačidlami menu, sekcií a pätičky (každé uloží svoju časť).
 
 Kód: `app/src/Obsah/` `Pretek` (formulár ↔ objekt, kontroly), `Preteky` (DB, koncept, verzia), `Preklad` (výber EN textu so zálohou SK,
 `zluc`/`zlucPreteky`); `Export` zapisuje `preteky.en.json` (len ak EN existuje), `Generator` z neho zloží `en/index.html`

@@ -1,0 +1,39 @@
+/* Pravá lišta editorov administrácie (úprava 9). Rozloženie: obsah + lepkavá lišta vpravo; pod 900 px pruh dole. */
+main:has(.s-listou) { max-width: 82rem; }
+.s-listou { display: grid; grid-template-columns: minmax(0, 1fr) 17rem; gap: 1.5rem; align-items: start; }
+.s-listou-obsah { min-width: 0; }
+.lista {
+  position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow: auto; box-sizing: border-box;
+  background: #fff; border: 1px solid #c9d1ca; border-radius: 8px; padding: .9rem; display: grid; gap: .6rem;
+}
+.lista p { margin: 0; }
+.lista-nazov { font-weight: 700; overflow-wrap: anywhere; }
+.lista-neulozene { background: #fbe8c8; color: #6b3a00; font-weight: 600; padding: .3rem .5rem; border-radius: 5px; }
+.lista-neulozene[hidden] { display: none; }
+.lista-hlavne, .lista-dalsie { display: grid; gap: .45rem; }
+.lista button, .lista .tlacidlo { min-height: 44px; width: 100%; box-sizing: border-box; }
+.lista-dalsie form { display: grid; gap: .4rem; margin: 0; }
+.lista-dalsie label { display: flex; gap: .5rem; align-items: flex-start; font-size: .9rem; }
+.lista-dalsie input[type=checkbox] { width: 1.2rem; height: 1.2rem; flex: none; margin: .1rem 0 0; }
+.lista-skupina { font-weight: 600; font-size: .85rem; color: #5b665d; margin-top: .3rem; }
+.lista-viac > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; }
+.lista-viac { display: grid; gap: .5rem; }
+.lista-viac[open] > summary { margin-bottom: .3rem; }
+.lista-odkazy { margin: 0; padding-left: 1.1rem; display: grid; gap: .3rem; }
+.lista-odkazy a { display: inline-block; padding: .25rem 0; }
+.lista button:focus-visible, .lista a:focus-visible, .lista summary:focus-visible, .lista input:focus-visible {
+  outline: 3px solid #1f4d2b; outline-offset: 2px;
+}
+@media (min-width: 900px) {
+  .lista-viac > summary { display: none; }
+}
+@media (max-width: 899.98px) {
+  .s-listou { display: block; padding-bottom: var(--lista-vyska, 9rem); }
+  .lista {
+    position: fixed; left: 0; right: 0; bottom: 0; top: auto; z-index: 20; max-height: 70vh;
+    border-radius: 10px 10px 0 0; border-width: 1px 0 0; box-shadow: 0 -2px 10px #0002; padding: .5rem 1rem; gap: .4rem;
+  }
+  .lista-nazov, .lista-stav { display: none; }
+  .lista-hlavne { grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr)); }
+  .lista-neulozene { padding: .15rem .5rem; font-size: .85rem; }
+}

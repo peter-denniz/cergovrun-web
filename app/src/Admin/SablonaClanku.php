@@ -21,7 +21,7 @@ final class SablonaClanku
      * @param list<string> $obrazky cesty fotiek, napr. 'galeria/x.jpg'
      * @param list<string> $kategorie
      */
-    public static function formular(string $cesta, string $csrf, array $h, array $chyby, ?array $clanok, array $obrazky, array $kategorie, ?string $nahladUrl): string
+    public static function formular(string $cesta, string $csrf, array $h, array $chyby, ?array $clanok, array $obrazky, array $kategorie, ?string $nahladUrl, bool $smieHistoriu = false): string
     {
         $html = '';
 
@@ -38,7 +38,7 @@ final class SablonaClanku
             $html .= '<p class="info">Stav: ' . $znacka . '</p>';
         }
 
-        $html .= '<form class="editor" method="post" action="' . Sablony::e($cesta) . '?a=novinka_uloz">';
+        $html .= '<form class="editor" id="f-editor" method="post" action="' . Sablony::e($cesta) . '?a=novinka_uloz">';
         $html .= Sablony::csrf($csrf);
         $html .= '<input type="hidden" name="id" value="' . ($clanok !== null ? (int) $clanok['id'] : '') . '">';
         $html .= '<input type="hidden" name="verzia" value="' . ($clanok !== null ? (int) $clanok['verzia'] : '0') . '">';
@@ -67,24 +67,32 @@ final class SablonaClanku
         $html .= '<p class="male">Novú fotku nahráte v časti <a href="' . Sablony::e($cesta) . '?a=fotky">Fotky</a> (zmenší sa sama, bez EXIF); popis sa doplní z knižnice.</p>';
         $html .= self::pole('obrazok_popis', 'Popis fotky', '<input id="f-obrazok_popis" type="text" name="obrazok_popis" maxlength="200" value="' . Sablony::e($h['obrazok_popis'] ?? '') . '">', $chyby);
         $html .= '<label class="zaskrtnutie"><input type="checkbox" name="ukazka" value="1"' . (($h['ukazka'] ?? '') === '1' ? ' checked' : '') . '> Ukážkový článok (na webe na konci, so štítkom)</label>';
-        $html .= '<div class="tlacidla"><button type="submit" name="krok" value="ulozit">Uložiť koncept</button><button type="submit" name="krok" value="nahlad">Náhľad</button><button class="hlavne" type="submit" name="krok" value="zverejnit">Zverejniť</button></div></form>';
+        $html .= '</form>';
+        $lista = (new Lista($clanok === null ? 'Nový článok' : 'Článok', ['f-editor']))->kroky('f-editor')->neulozene($chyby !== []);
 
         if ($clanok !== null) {
-            $html .= '<div class="dalsie">';
+            $dalsie = '';
             if ($clanok['stav'] === 'zverejnene') {
-                $html .= '<form method="post" action="' . Sablony::e($cesta) . '?a=novinka_stiahnut">' . Sablony::csrf($csrf) . '<input type="hidden" name="id" value="' . (int) $clanok['id'] . '"><button type="submit">Stiahnuť z webu</button></form>';
+                $dalsie .= '<form method="post" action="' . Sablony::e($cesta) . '?a=novinka_stiahnut">' . Sablony::csrf($csrf) . '<input type="hidden" name="id" value="' . (int) $clanok['id'] . '"><button type="submit">Stiahnuť z webu</button></form>';
             }
             if ($clanok['ma_koncept']) {
-                $html .= '<form method="post" action="' . Sablony::e($cesta) . '?a=novinka_zahodit">' . Sablony::csrf($csrf) . '<input type="hidden" name="id" value="' . (int) $clanok['id'] . '"><button type="submit">Zahodiť neuverejnené zmeny</button></form>';
+                $dalsie .= '<form method="post" action="' . Sablony::e($cesta) . '?a=novinka_zahodit">' . Sablony::csrf($csrf) . '<input type="hidden" name="id" value="' . (int) $clanok['id'] . '"><button type="submit">Zahodiť neuverejnené zmeny</button></form>';
             }
             if ($clanok['stav'] === 'koncept') {
-                $html .= '<form method="post" action="' . Sablony::e($cesta) . '?a=novinka_zmazat">' . Sablony::csrf($csrf) . '<input type="hidden" name="id" value="' . (int) $clanok['id'] . '"><button class="nebezpecne" type="submit">Zmazať koncept</button></form>';
+                $dalsie .= '<form method="post" action="' . Sablony::e($cesta) . '?a=novinka_zmazat">' . Sablony::csrf($csrf) . '<input type="hidden" name="id" value="' . (int) $clanok['id'] . '"><button class="nebezpecne" type="submit">Zmazať koncept</button></form>';
             }
-            $html .= '</div>';
+            $lista->stav($znacka)->dalsie($dalsie);
+            if ($smieHistoriu) {
+                $lista->odkaz('História zmien článku', $cesta . '?a=historia&polozka=' . (int) $clanok['id']);
+            }
         }
+        if ($nahladUrl !== null) {
+            $lista->odkaz('Otvoriť náhľad', $nahladUrl, true);
+        }
+        $lista->odkaz('← Späť na zoznam', $cesta . '?a=novinky');
 
         $html .= '<p><a href="' . Sablony::e($cesta) . '?a=novinky">← Späť na zoznam</a></p>';
 
-        return $html;
+        return $lista->obal($html);
     }
 }

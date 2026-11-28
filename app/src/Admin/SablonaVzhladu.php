@@ -31,7 +31,23 @@ final class SablonaVzhladu
         }
         $vyber .= '</nav>';
 
-        return $vyber . '<h2>Menu webu: ' . $e($weby[$web] ?? $web) . '</h2>'
+        // Jedna lišta pre celú stránku: tlačidlá všetkých troch formulárov (menu, sekcie, pätička), označené podľa časti.
+        $lista = new Lista('Vzhľad webu: ' . ($weby[$web] ?? $web), $sekcie === null ? ['f-menu', 'f-patika'] : ['f-menu', 'f-sekcie', 'f-patika']);
+        $lista->neulozene($chybyMenu !== [] || $infoMenu !== '' || $chybyPatika !== [] || ($sekcie !== null && ($sekcie['chyby'] !== [] || $sekcie['info'] !== '')));
+        $lista->hlavne(Lista::tlacidlo('Uložiť a zverejniť menu', 'f-menu', 'akcia', 'uloz', 'hlavne'));
+        $lista->dalsie('<p class="lista-skupina">Menu</p>' . Lista::tlacidlo('Vrátiť pôvodné menu zo šablóny', 'f-menu', 'akcia', 'reset', 'nebezpecne'));
+        if ($sekcie !== null) {
+            $lista->hlavne(Lista::tlacidlo('Uložiť a zverejniť poradie sekcií', 'f-sekcie', 'akcia', 'uloz', 'hlavne'));
+            $lista->dalsie('<p class="lista-skupina">Sekcie hlavnej stránky</p>' . Lista::tlacidlo('Obnoviť náhľad', 'f-sekcie', 'akcia', 'nahlad')
+                . Lista::tlacidlo('Vrátiť pôvodné poradie zo šablóny', 'f-sekcie', 'akcia', 'reset', 'nebezpecne'));
+        }
+        $lista->hlavne(Lista::tlacidlo('Uložiť a zverejniť pätičku', 'f-patika', 'akcia', 'uloz', 'hlavne'));
+        $lista->dalsie('<p class="lista-skupina">Pätička</p>' . Lista::tlacidlo('Vrátiť pôvodné pätičky zo šablón', 'f-patika', 'akcia', 'reset', 'nebezpecne'));
+        $lista->info('Každé tlačidlo uloží len svoju časť; neuložené zmeny v ostatných častiach ostanú len vo formulári.');
+        $lista->odkaz('Menu', '#f-menu')->odkaz('Sekcie', $sekcie === null ? '' : '#sekcie')->odkaz('Pätička', '#f-patika');
+        $lista->odkaz('História (všetky zmeny)', $cesta . '?a=historia');
+
+        return $lista->obal($vyber . '<h2>Menu webu: ' . $e($weby[$web] ?? $web) . '</h2>'
             . '<p class="male">' . ($menuNastavene ? 'Menu je nastavené tu.' : 'Zatiaľ sa používa menu zo šablóny (tabuľka dole ho ukazuje).')
             . ' Každý web (klub, Beh hrebeňom, Umirak, nové preteky) má vlastné menu: po uložení sa zmena hneď zverejní len na tomto webe, ak nezaškrtnete „na všetkých weboch“.'
             . ' Položka môže byť stránka webu, kotva na stránke (stránka + #kotva, napr. klub-dane = časť o 2 % v O klube) alebo vlastný odkaz'
@@ -47,7 +63,7 @@ final class SablonaVzhladu
             . ' Ak vyplníte aspoň jedno pole, nahradí pätičky na všetkých weboch; všetko prázdne = pôvodné pätičky. Adresy musia začínať http:// alebo https://.</p>'
             . self::chyby($chybyPatika)
             . self::patika($cesta, $csrf, $web, $patika)
-            . self::historia($cesta, $csrf, $web, 'Zmeny pätičky', $historiaPatika);
+            . self::historia($cesta, $csrf, $web, 'Zmeny pätičky', $historiaPatika));
     }
 
     /** @param list<string> $chyby */
@@ -64,7 +80,7 @@ final class SablonaVzhladu
     private static function menu(string $cesta, string $csrf, string $web, array $riadky, array $vlastne = []): string
     {
         $e = Sablony::e(...);
-        $h = '<form class="editor" method="post" action="' . $e($cesta) . '?a=vzhlad_menu">' . Sablony::csrf($csrf)
+        $h = '<form class="editor" id="f-menu" method="post" action="' . $e($cesta) . '?a=vzhlad_menu">' . Sablony::csrf($csrf)
             . '<input type="hidden" name="web" value="' . $e($web) . '">'
             . '<button type="submit" name="akcia" value="uloz" tabindex="-1" aria-hidden="true" style="position:absolute;left:-9999px">Uložiť</button>';
         $posledny = count($riadky) - 1;
@@ -98,9 +114,7 @@ final class SablonaVzhladu
                 . '</span></div>';
         }
         return $h . '<p><label><input type="checkbox" name="vsetky" value="1"> Použiť toto menu (poradie aj názvy) na všetkých weboch</label></p>'
-            . '<div class="tlacidla"><button type="submit" name="akcia" value="pridat"' . (count($riadky) >= Vzhlad::MAX_POLOZIEK ? ' disabled' : '') . '>+ Pridať položku</button>'
-            . '<button type="submit" name="akcia" value="uloz" class="hlavne">Uložiť a zverejniť menu</button>'
-            . '<button type="submit" name="akcia" value="reset" class="nebezpecne">Vrátiť pôvodné menu zo šablóny</button></div></form>';
+            . '<div class="tlacidla"><button type="submit" name="akcia" value="pridat"' . (count($riadky) >= Vzhlad::MAX_POLOZIEK ? ' disabled' : '') . '>+ Pridať položku</button></div></form>';
     }
 
     /** Názov sekcie po slovensky; úvodný panel a neznáme id majú vlastný text. */
@@ -122,7 +136,7 @@ final class SablonaVzhladu
             . ' Skrytá sekcia sa na webe nezobrazí, ale ostane v zdrojovom kóde stránky. Úvodný panel s nadpisom ostáva vždy prvý a viditeľný.'
             . ' Zmena sa na webe prejaví po uložení a zverejnení.</p>'
             . self::chyby($m['chyby']) . Sablony::sprava($m['info']);
-        $h .= '<form class="editor" method="post" action="' . $e($cesta) . '?a=vzhlad_sekcie#sekcie">' . Sablony::csrf($csrf)
+        $h .= '<form class="editor" id="f-sekcie" method="post" action="' . $e($cesta) . '?a=vzhlad_sekcie#sekcie">' . Sablony::csrf($csrf)
             . '<input type="hidden" name="web" value="' . $e($web) . '">'
             . '<button type="submit" name="akcia" value="uloz" tabindex="-1" aria-hidden="true" style="position:absolute;left:-9999px">Uložiť</button>'
             . '<ol class="sekcie">';
@@ -149,9 +163,7 @@ final class SablonaVzhladu
             $n = $e(self::nazovSekcie($b['id']));
             $h .= '<li>' . ($b['zobraz'] ? $n : '<s>' . $n . '</s> (skrytá)') . ($b['pevna'] ? ' (pevné miesto)' : '') . '</li>';
         }
-        return $h . '</ol><div class="tlacidla"><button type="submit" name="akcia" value="nahlad">Obnoviť náhľad</button>'
-            . '<button type="submit" name="akcia" value="uloz" class="hlavne">Uložiť a zverejniť poradie sekcií</button>'
-            . '<button type="submit" name="akcia" value="reset" class="nebezpecne">Vrátiť pôvodné poradie zo šablóny</button></div></form>'
+        return $h . '</ol></form>'
             . self::historia($cesta, $csrf, $web, 'Zmeny poradia sekcií', $m['historia']);
     }
 
@@ -162,7 +174,7 @@ final class SablonaVzhladu
         $pole = static fn (string $nazov, string $meno, string $hodnota, bool $en = false, string $typ = 'text'): string
             => '<div class="pole' . ($en ? '" lang="en' : '') . '"><label>' . $e($nazov) . ' <input type="' . $typ . '" name="' . $e($meno) . '" value="' . $e($hodnota)
                 . '" maxlength="' . Vzhlad::MAX_URL . '"></label></div>';
-        $h = '<form class="editor" method="post" action="' . $e($cesta) . '?a=vzhlad_patika">' . Sablony::csrf($csrf)
+        $h = '<form class="editor" id="f-patika" method="post" action="' . $e($cesta) . '?a=vzhlad_patika">' . Sablony::csrf($csrf)
             . '<input type="hidden" name="web" value="' . $e($web) . '">'
             . '<button type="submit" name="akcia" value="uloz" tabindex="-1" aria-hidden="true" style="position:absolute;left:-9999px">Uložiť</button>';
         foreach (['text' => 'Text pätičky (© …)', 'kontakt' => 'Kontakt', 'adresa' => 'Adresa'] as $k => $nazov) {
@@ -179,8 +191,7 @@ final class SablonaVzhladu
                 . '<label class="en">Názov (EN) <input type="text" name="odkaz[' . $i . '][en]" value="' . $e($o['en']) . '" maxlength="' . Vzhlad::MAX_NAZOV . '"></label>'
                 . '<label>Adresa <input type="text" name="odkaz[' . $i . '][url]" value="' . $e($o['url']) . '" maxlength="' . Vzhlad::MAX_URL . '"></label></div>';
         }
-        return $h . '</fieldset><div class="tlacidla"><button type="submit" name="akcia" value="uloz" class="hlavne">Uložiť a zverejniť pätičku</button>'
-            . '<button type="submit" name="akcia" value="reset" class="nebezpecne">Vrátiť pôvodné pätičky zo šablón</button></div></form>';
+        return $h . '</fieldset></form>';
     }
 
     /** @param list<array{id:int, kedy:string, kto:string, akcia:string, nazov:string}> $zaznamy */

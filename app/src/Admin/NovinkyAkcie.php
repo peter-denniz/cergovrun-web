@@ -294,7 +294,7 @@ final class NovinkyAkcie
         $titul = $clanok === null ? 'Nový článok' : 'Úprava článku';
         $obsah = $sprava . SablonaClanku::formular($this->cesta, $this->relacia->csrfToken(), $hodnoty, $chyby,
             $clanok === null ? null : ['id' => $clanok['id'], 'stav' => $clanok['stav'], 'verzia' => $clanok['verzia'], 'ma_koncept' => $clanok['ma_koncept']],
-            $this->obrazkySPopisom(), Clanok::KATEGORIE, $nahlad);
+            $this->obrazkySPopisom(), Clanok::KATEGORIE, $nahlad, Roly::smie((string) ($ja['rola'] ?? ''), 'historia'));
         return $this->stranka($titul, $obsah, $ja, $status, ['editor.js']);
     }
 

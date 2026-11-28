@@ -843,4 +843,13 @@ final class VyzvyTest extends DbTestCase
         $export->spusti($ciel);
         self::assertFileDoesNotExist($ciel . '/' . Typy::VYZVA, 'bez riadku sa nezapíše');
     }
+
+    public function testVyzvaMaListuSUlozenim(): void
+    {
+        $this->prihlas();
+        $t = $this->get('vyzvy')->telo;
+        self::assertStringContainsString('<aside class="lista" aria-label="Akcie: Výzva Behaj Čergov" data-sleduj="f-vyzva">', $t);
+        self::assertStringContainsString('<button type="submit" form="f-vyzva" class="hlavne">Uložiť a zverejniť výzvu</button>', $t);
+        self::assertStringContainsString('<form class="editor" id="f-vyzva" method="post"', $t);
+    }
 }

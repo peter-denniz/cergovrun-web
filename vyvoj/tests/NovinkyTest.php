@@ -345,4 +345,36 @@ final class NovinkyTest extends DbTestCase
         self::assertFalse(Clanok::jePlatnySlug('-x'));
         self::assertFalse(Clanok::jePlatnySlug('Ab'));
     }
+
+    public function testEditorMaPravuListuSTlacidlamiMimoFormulara(): void
+    {
+        $this->prihlas();
+        $o = $this->get('novinka');
+        self::assertSame(200, $o->status);
+        self::assertStringContainsString('<aside class="lista" aria-label="Akcie: Nový článok" data-sleduj="f-editor">', $o->telo);
+        self::assertStringContainsString('<form class="editor" id="f-editor" method="post"', $o->telo);
+        foreach (['ulozit' => 'Uložiť koncept', 'nahlad' => 'Náhľad', 'zverejnit' => 'Zverejniť'] as $krok => $text) {
+            self::assertMatchesRegularExpression('~<button type="submit" form="f-editor" name="krok" value="' . $krok . '"[^>]*>' . $text . '</button>~u', $o->telo);
+        }
+        // tlačidlá kroku sú len v lište (za formulárom), nie vo formulári
+        $form = substr($o->telo, (int) strpos($o->telo, 'id="f-editor"'), (int) strpos($o->telo, '</form>', (int) strpos($o->telo, 'id="f-editor"')) - (int) strpos($o->telo, 'id="f-editor"'));
+        self::assertStringNotContainsString('name="krok"', $form);
+        self::assertStringContainsString('lista.css', $o->telo);
+        self::assertStringContainsString('lista.js', $o->telo);
+        self::assertStringContainsString("style-src 'self' 'unsafe-inline'", $o->hlavicky['Content-Security-Policy']);
+    }
+
+    public function testListaNeulozeneZmenyAOdkazy(): void
+    {
+        $l = (new \Cergovrun\Admin\Lista('X <b>', ['f-a']))->kroky('f-a', 'Uložiť', false)->neulozene()
+            ->odkaz('Náhľad', 'http://x/?a=1&b=2', true)->dalsie('<form id="z"></form>')->upravene('2026-11-28 10:05:00', 'Jana');
+        $h = $l->html();
+        self::assertStringContainsString('aria-label="Akcie: X &lt;b&gt;"', $h);
+        self::assertStringContainsString('data-neulozene="1"', $h);
+        self::assertStringContainsString('<p class="lista-neulozene" role="status">Neuložené zmeny</p>', $h);
+        self::assertStringNotContainsString('value="zverejnit"', $h);
+        self::assertStringContainsString('href="http://x/?a=1&amp;b=2" target="_blank" rel="noopener"', $h);
+        self::assertStringContainsString('Posledná úprava: 28. 11. 2026 10:05 UTC · Jana', $h);
+        self::assertStringStartsWith('<div class="s-listou"><div class="s-listou-obsah">obsah</div><aside class="lista"', (new \Cergovrun\Admin\Lista('Y'))->obal('obsah'));
+    }
 }

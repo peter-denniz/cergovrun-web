@@ -102,7 +102,7 @@ final class SablonyMedia
         $html .= self::filter($c, 'galeria', $pohlad, self::ZORADENIE_GALERIE)
             . '<p class="male">Filter a zoradenie menia len to, čo vidíte; na webe ostáva vlastné poradie podľa čísel v stĺpci Poradie.'
             . ' Neuložené úpravy pred zmenou zobrazenia najprv uložte.</p>';
-        $html .= '<form class="editor" method="post" action="' . $c . '?a=galeria_uloz">' . Sablony::csrf($csrf)
+        $html .= '<form class="editor" id="f-editor" method="post" action="' . $c . '?a=galeria_uloz">' . Sablony::csrf($csrf)
             . '<input type="hidden" name="verzia" value="' . (int) $album['verzia'] . '">'
             . '<div class="pole"><label for="f-datum-albumu">Dátum albumu (použije sa pri fotkách, ktorých dátum fotenia nie je známy)</label>'
             . '<input id="f-datum-albumu" type="date" name="datum_albumu" value="' . Sablony::e($datumAlbumu) . '"></div>'
@@ -137,13 +137,19 @@ final class SablonyMedia
         }
         $html .= '</select></div><p class="male">Výrez určuje, ktorá časť fotky ostane viditeľná v štvorcovom náhľade (vodorovne a zvisle v %).'
             . ' Nové fotky nahráte v časti <a href="' . $c . '?a=fotky">Fotky</a>.</p>'
-            . '<div class="tlacidla"><button type="submit" name="krok" value="ulozit">Uložiť</button><button type="submit" name="krok" value="nahlad">Náhľad</button>'
-            . '<button class="hlavne" type="submit" name="krok" value="zverejnit">Zverejniť</button></div></form>';
+            . '</form>';
+        $lista = (new Lista('Galéria', ['f-editor']))->kroky('f-editor', 'Uložiť')->neulozene($chyby !== [])
+            ->stav('<span class="stav ' . Sablony::e($album['stav']) . '">' . Sablony::e(SablonyNovinky::STAV[$album['stav']] ?? $album['stav']) . '</span>'
+                . ($album['ma_koncept'] ? ' <span class="stav zmeny">neuverejnené zmeny</span>' : ''));
         if ($album['ma_koncept']) {
-            $html .= '<div class="dalsie"><form method="post" action="' . $c . '?a=galeria_zahodit">' . Sablony::csrf($csrf)
-                . '<button type="submit">Zahodiť neuverejnené zmeny</button></form></div>';
+            $lista->dalsie('<form method="post" action="' . $c . '?a=galeria_zahodit">' . Sablony::csrf($csrf)
+                . '<button type="submit">Zahodiť neuverejnené zmeny</button></form>');
         }
-        return $html;
+        if ($nahladUrl !== null) {
+            $lista->odkaz('Otvoriť náhľad', $nahladUrl, true);
+        }
+        $lista->odkaz('Fotky (knižnica)', $cesta . '?a=fotky');
+        return $lista->obal($html);
     }
 
     /** Text o dátume fotky: dátum a odkiaľ je, alebo výrazné „bez dátumu“. Vstup je už neškodný (dátum z DB alebo overený). */

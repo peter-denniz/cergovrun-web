@@ -947,4 +947,18 @@ final class VzhladTest extends DbTestCase
         self::assertSame(['Preteky', 'Novinky', 'Výzvy', 'Galéria', 'O klube', '2 %'], $this->menu((string) $this->webSubor(self::KLUB, 'index.html')));
         self::assertStringContainsString('Čergov v nohách. Šicko do kopca.', (string) $this->webSubor(self::KLUB, 'klub/index.html'));
     }
+
+    public function testVzhladMaJednuListuSTlacidlamiTrochCasti(): void
+    {
+        $this->prihlas();
+        $t = $this->get('vzhlad')->telo;
+        self::assertSame(1, substr_count($t, '<aside class="lista"'));
+        self::assertStringContainsString('<button type="submit" form="f-menu" name="akcia" value="uloz" class="hlavne">Uložiť a zverejniť menu</button>', $t);
+        self::assertStringContainsString('<button type="submit" form="f-menu" name="akcia" value="reset" class="nebezpecne">', $t);
+        self::assertStringContainsString('<button type="submit" form="f-patika" name="akcia" value="uloz" class="hlavne">Uložiť a zverejniť pätičku</button>', $t);
+        self::assertStringContainsString('id="f-menu"', $t);
+        self::assertStringContainsString('id="f-patika"', $t);
+        // skryté prvé tlačidlo (Enter = Uložiť) ostáva vo formulári
+        self::assertStringContainsString('<button type="submit" name="akcia" value="uloz" tabindex="-1" aria-hidden="true"', $t);
+    }
 }

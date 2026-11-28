@@ -54,23 +54,34 @@ final class SablonaVyzvy
             . self::tabulka($cesta, $csrf, $obdobie, $den, $rebricek)
             . self::historia('Posledné zásahy do rebríčka', $historiaZaznamov, null);
 
-        return $h . self::chyby($chyby) . self::formular($cesta, $csrf, $ulozena, $formular)
-            . self::historia('Zmeny názvu a textu výzvy', $historiaVyzvy, [$cesta, $csrf]);
+        $lista = (new Lista('Výzva Behaj Čergov', ['f-vyzva']))
+            ->hlavne(Lista::tlacidlo('Uložiť a zverejniť výzvu', 'f-vyzva', '', '', 'hlavne'))
+            ->stav($ulozena['aktivna'] ? '<span class="stav zverejnene">aktívna na webe</span>' : '<span class="stav">neaktívna (text zo šablóny)</span>')
+            ->neulozene($chyby !== [])
+            ->upravene($ulozena['upravene'] === null ? '' : $ulozena['upravene']);
+        $lista->odkaz('Názov a text výzvy', '#vyzva')->odkaz('Rebríček', '#rebricek')->odkaz('História', $cesta . '?a=historia');
+        return $lista->obal(str_replace('<h2>Rebríček Behaj Čergov</h2>', '<h2 id="rebricek">Rebríček Behaj Čergov</h2>', $h)
+            . self::chyby($chyby) . self::formular($cesta, $csrf, $ulozena, $formular)
+            . self::historia('Zmeny názvu a textu výzvy', $historiaVyzvy, [$cesta, $csrf]));
     }
 
     /** Otázka „Naozaj zmazať?“ pred natrvalo zmazaním záznamu. @param array{id:int, meno:string, km:float, vyskove_m:int, obdobie:string, obdobie_od:string, upravene:string, skryte:bool} $z */
     public static function potvrdenie(string $cesta, string $csrf, array $z, string $obdobie, string $den): string
     {
         $e = Sablony::e(...);
-        return '<h2>Zmazať záznam z rebríčka?</h2>'
+        $spat = $e($cesta) . '?a=vyzvy&amp;obdobie=' . $e($obdobie) . '&amp;den=' . $e($den);
+        $lista = (new Lista('Zmazať záznam'))
+            ->hlavne(Lista::tlacidlo('Áno, zmazať natrvalo', 'f-zmazat', '', '', 'nebezpecne'))
+            ->hlavne('<a class="tlacidlo" href="' . $spat . '">Nie, späť</a>')
+            ->stav('<span class="stav zmeny">zmazanie je natrvalo</span>');
+        return $lista->obal('<h2>Zmazať záznam z rebríčka?</h2>'
             . '<p>Záznam <strong>' . $e($z['meno']) . '</strong> (' . $e(number_format($z['km'], 1, ',', ' ')) . ' km, ' . $z['vyskove_m'] . ' m, '
             . $e(self::OBDOBIA[$z['obdobie']] ?? $z['obdobie']) . ' od ' . $e($z['obdobie_od']) . ') sa zmaže <strong>natrvalo</strong>. Vrátiť sa nedá, '
             . 'v histórii ostane len číslo záznamu a obdobie, nie meno. Bežec môže odoslať nový záznam. Ak ho chcete len ukryť z verejného rebríčka, použite Skryť.</p>'
-            . '<form method="post" action="' . $e($cesta) . '?a=vyzvy_zmazat" class="tlacidla">' . Sablony::csrf($csrf)
+            . '<form method="post" id="f-zmazat" action="' . $e($cesta) . '?a=vyzvy_zmazat" class="tlacidla">' . Sablony::csrf($csrf)
             . '<input type="hidden" name="id" value="' . $z['id'] . '"><input type="hidden" name="potvrdit" value="1">'
             . '<input type="hidden" name="obdobie" value="' . $e($obdobie) . '"><input type="hidden" name="den" value="' . $e($den) . '">'
-            . '<button type="submit" class="nebezpecne">Áno, zmazať natrvalo</button>'
-            . '<a class="tlacidlo" href="' . $e($cesta) . '?a=vyzvy&amp;obdobie=' . $e($obdobie) . '&amp;den=' . $e($den) . '">Nie, späť</a></form>';
+            . '</form><p class="male">Tlačidlá „Áno, zmazať natrvalo“ a „Nie, späť“ sú v lište.</p>');
     }
 
     /** @param list<array{id:int, meno:string, km:float, vyskove_m:int, obdobie:string, obdobie_od:string, upravene:string, skryte:bool}> $rebricek */
@@ -106,18 +117,18 @@ final class SablonaVyzvy
     private static function formular(string $cesta, string $csrf, array $ulozena, array $f): string
     {
         $e = Sablony::e(...);
-        return '<h2>Názov a text výzvy</h2><p class="male">'
+        return '<h2 id="vyzva">Názov a text výzvy</h2><p class="male">'
             . ($ulozena['aktivna'] ? 'Výzva je <strong>aktívna</strong>: názov a text sa zobrazujú na úvode klubu (upútavka) a názov aj na stránke Výzvy.'
                 : 'Výzva <strong>nie je aktívna</strong>: na webe ostáva pôvodný text zo šablóny.')
             . ($ulozena['upravene'] !== null ? ' Naposledy uložené ' . $e($ulozena['upravene']) . ' UTC.' : '')
             . ' Zmena sa po uložení hneď zverejní na webe. Prázdny názov alebo text nechá pôvodný text zo šablóny.</p>'
-            . '<form class="editor" method="post" action="' . $e($cesta) . '?a=vyzvy_vyzva">' . Sablony::csrf($csrf)
+            . '<form class="editor" id="f-vyzva" method="post" action="' . $e($cesta) . '?a=vyzvy_vyzva">' . Sablony::csrf($csrf)
             . '<div class="pole"><label>Názov (najviac ' . VyzvaSprava::MAX_NAZOV . ' znakov) <input type="text" name="nazov" value="' . $e($f['nazov'])
             . '" maxlength="' . VyzvaSprava::MAX_NAZOV . '"></label></div>'
             . '<div class="pole"><label>Text (HTML: odseky, nadpisy, zoznamy, tučné, kurzíva, odkazy; ostatné sa pri uložení odstráni)'
             . '<textarea name="text" rows="9">' . $e($f['text']) . '</textarea></label></div>'
             . '<label class="zaskrtnutie"><input type="checkbox" name="aktivna" value="1"' . ($f['aktivna'] ? ' checked' : '') . '> Výzva je aktívna (zobrazí sa na webe)</label>'
-            . '<div class="tlacidla"><button type="submit" class="hlavne">Uložiť a zverejniť</button></div></form>';
+            . '</form>';
     }
 
     /** @param list<string> $chyby */

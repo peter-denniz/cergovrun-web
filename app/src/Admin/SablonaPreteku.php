@@ -44,7 +44,7 @@ final class SablonaPreteku
      * @param bool $pridany pretek pridaný v administrácii (dá sa skryť a zmazať), $adresa = jeho adresa na webe
      */
     public static function formular(string $cesta, string $csrf, array $m, array $chyby, array $pretek, bool $en, array $gpx, array $nahlady,
-        array $trasy = [], bool $pridany = false, bool $smieZmazat = false, string $adresa = ''): string
+        array $trasy = [], bool $pridany = false, bool $smieZmazat = false, string $adresa = '', bool $smieHistoriu = false): string
     {
         $html = '';
         foreach ($nahlady as [$text, $url]) {
@@ -63,7 +63,7 @@ final class SablonaPreteku
             $html .= Sablony::sprava('Pretek sa neuložil, opravte označené polia (' . count($chyby) . ').', true);
         }
 
-        $html .= '<form class="editor" method="post" action="' . Sablony::e($cesta) . '?a=pretek_uloz">' . Sablony::csrf($csrf)
+        $html .= '<form class="editor" id="f-editor" method="post" action="' . Sablony::e($cesta) . '?a=pretek_uloz">' . Sablony::csrf($csrf)
             . '<input type="hidden" name="id" value="' . (int) $pretek['id'] . '">'
             . '<input type="hidden" name="verzia" value="' . (int) $pretek['verzia'] . '">';
 
@@ -120,30 +120,37 @@ final class SablonaPreteku
 
         $html .= '<p class="male">Prázdny riadok sa pri uložení zahodí. Riadok zmažete vymazaním jeho polí. Poradie je poradie na webe.'
             . ' Fotky, logo a body na mape sa tu neupravujú; novú trať na mape (trate.json) treba zatiaľ pridať v dátach.</p>';
-        $html .= '<div class="tlacidla"><button type="submit" name="krok" value="ulozit">Uložiť koncept</button>'
-            . '<button type="submit" name="krok" value="nahlad">Náhľad</button>'
-            . '<button class="hlavne" type="submit" name="krok" value="zverejnit">Zverejniť</button></div></form>';
+        $html .= '</form>';
+        $lista = (new Lista('Pretek ' . $pretek['kluc'], ['f-editor']))->kroky('f-editor')->stav($znacka)->neulozene($chyby !== []);
+        foreach ($nahlady as [$text, $url]) {
+            $lista->odkaz('Náhľad: ' . $text, $url, true);
+        }
 
         $id = '<input type="hidden" name="id" value="' . (int) $pretek['id'] . '">';
         if ($pretek['ma_koncept']) {
-            $html .= '<div class="dalsie"><form method="post" action="' . Sablony::e($cesta) . '?a=pretek_zahodit">' . Sablony::csrf($csrf)
-                . $id . '<button type="submit">Zahodiť neuverejnené zmeny</button></form></div>';
+            $lista->dalsie('<form method="post" action="' . Sablony::e($cesta) . '?a=pretek_zahodit">' . Sablony::csrf($csrf)
+                . $id . '<button type="submit">Zahodiť neuverejnené zmeny</button></form>');
         }
         if ($pridany) {
             $html .= '<h2>Pretek na webe</h2><p class="male">Tento pretek bol pridaný v administrácii. Na webe je v podpriečinku klubu'
                 . ($adresa !== '' ? ': <a href="' . Sablony::e($adresa) . '" target="_blank" rel="noopener">' . Sablony::e($adresa) . '</a>' : '')
                 . '. Kým je koncept, na webe nie je (ani na úvode klubu).</p>';
             if ($pretek['stav'] === 'zverejnene') {
-                $html .= '<div class="dalsie"><form method="post" action="' . Sablony::e($cesta) . '?a=pretek_stiahnut">' . Sablony::csrf($csrf)
-                    . $id . '<button type="submit">Skryť z webu (späť na koncept)</button></form></div>';
+                $lista->dalsie('<form method="post" action="' . Sablony::e($cesta) . '?a=pretek_stiahnut">' . Sablony::csrf($csrf)
+                    . $id . '<button type="submit">Skryť z webu (späť na koncept)</button></form>');
             }
             if ($smieZmazat) {
-                $html .= '<div class="dalsie"><form method="post" action="' . Sablony::e($cesta) . '?a=pretek_zmazat">' . Sablony::csrf($csrf) . $id
+                $lista->dalsie('<form method="post" action="' . Sablony::e($cesta) . '?a=pretek_zmazat">' . Sablony::csrf($csrf) . $id
                     . '<label class="male"><input type="checkbox" name="potvrdit" value="1" required> Naozaj zmazať tento pretek'
-                    . ' (zmizne z webu aj zo zoznamu; dá sa vrátiť v Histórii)</label> <button type="submit" class="nebezpecne">Zmazať pretek</button></form></div>';
+                    . ' (zmizne z webu aj zo zoznamu; dá sa vrátiť v Histórii)</label> <button type="submit" class="nebezpecne">Zmazať pretek</button></form>');
             }
+            $lista->odkaz('Pretek na webe', $pretek['stav'] === 'zverejnene' ? $adresa : '', true);
         }
-        return $html . '<p><a href="' . Sablony::e($cesta) . '?a=preteky">← Späť na preteky</a></p>';
+        if ($smieHistoriu) {
+            $lista->odkaz('História zmien preteku', $cesta . '?a=historia&polozka=' . (int) $pretek['id']);
+        }
+        $lista->odkaz('← Späť na preteky', $cesta . '?a=preteky');
+        return $lista->obal($html . '<p><a href="' . Sablony::e($cesta) . '?a=preteky">← Späť na preteky</a></p>');
     }
 
     /**

@@ -77,6 +77,11 @@ final class Sablony
                 . '<button type="submit">Odhlásiť</button></form></header>';
         }
         $js = '';
+        if (str_contains($obsah, '<div class="s-listou">')) {
+            // pravá lišta editora (Lista::obal): spoločné CSS a JS z admin/
+            $js .= '<link rel="stylesheet" href="' . self::e($cesta . 'lista.css') . '">';
+            $skripty[] = 'lista.js';
+        }
         foreach ($skripty as $s) {
             $js .= '<script src="' . self::e($cesta . $s) . '" defer></script>';
         }

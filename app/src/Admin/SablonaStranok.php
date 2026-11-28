@@ -69,7 +69,7 @@ final class SablonaStranok
         if ($chyby !== []) {
             $html .= Sablony::sprava('Stránka sa neuložila, opravte označené polia (' . count($chyby) . ').', true);
         }
-        $html .= '<form class="editor" method="post" action="' . Sablony::e($cesta) . '?a=stranka_uloz">' . Sablony::csrf($csrf)
+        $html .= '<form class="editor" id="f-editor" method="post" action="' . Sablony::e($cesta) . '?a=stranka_uloz">' . Sablony::csrf($csrf)
             . '<input type="hidden" name="k" value="' . Sablony::e($kluc) . '">'
             . '<input type="hidden" name="verzia" value="' . ($riadok === null ? 0 : (int) $riadok['verzia']) . '">';
         $podla = [];
@@ -87,18 +87,23 @@ final class SablonaStranok
             $html .= '</fieldset>';
         }
         $html .= '<p class="male">Prázdne pole alebo text rovnaký ako predvolený znamená, že platí predvolený text. Anglická stránka má vlastné polia (stránka s „anglicky“ v názve).</p>';
-        $html .= '<div class="tlacidla"><button type="submit" name="krok" value="ulozit">Uložiť koncept</button>'
-            . '<button type="submit" name="krok" value="nahlad">Náhľad</button>'
-            . '<button class="hlavne" type="submit" name="krok" value="zverejnit">Zverejniť</button></div></form>';
+        $html .= '</form>';
+        $lista = (new Lista((string) ($s['nazov'] ?? 'Stránka'), ['f-editor']))->kroky('f-editor')->stav($znacka)->neulozene($chyby !== []);
+        $lista->upravene((string) ($riadok['upravene'] ?? ''), (string) ($riadok['upravil'] ?? ''));
+        foreach ($nahlady as [$text, $url]) {
+            $lista->odkaz('Náhľad: ' . $text, $url, true);
+        }
         if ($riadok !== null && ($riadok['ma_koncept'] || $riadok['stav'] === 'koncept')) {
-            $html .= '<div class="dalsie"><form method="post" action="' . Sablony::e($cesta) . '?a=stranka_zahodit">' . Sablony::csrf($csrf)
+            $lista->dalsie('<form method="post" action="' . Sablony::e($cesta) . '?a=stranka_zahodit">' . Sablony::csrf($csrf)
                 . '<input type="hidden" name="k" value="' . Sablony::e($kluc) . '"><button type="submit">'
-                . ($riadok['stav'] === 'koncept' ? 'Zahodiť úpravy (vrátiť predvolené texty)' : 'Zahodiť neuverejnené zmeny') . '</button></form></div>';
+                . ($riadok['stav'] === 'koncept' ? 'Zahodiť úpravy (vrátiť predvolené texty)' : 'Zahodiť neuverejnené zmeny') . '</button></form>');
         }
         if ($riadok !== null && $smieHistoriu) {
             $html .= '<p class="male"><a href="' . Sablony::e($cesta) . '?a=historia&amp;polozka=' . (int) $riadok['id'] . '">História zmien tejto stránky</a> (tlačidlo Vrátiť).</p>';
+            $lista->odkaz('História zmien', $cesta . '?a=historia&polozka=' . (int) $riadok['id']);
         }
-        return $html . '<p><a href="' . Sablony::e($cesta) . '?a=stranky">← Späť na stránky</a></p>';
+        $lista->odkaz('← Späť na stránky', $cesta . '?a=stranky');
+        return $lista->obal($html . '<p><a href="' . Sablony::e($cesta) . '?a=stranky">← Späť na stránky</a></p>');
     }
 
     /** @param array<string, mixed> $p @param array<string, string> $obrazky */

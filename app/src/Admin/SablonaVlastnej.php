@@ -95,7 +95,7 @@ final class SablonaVlastnej
         if ($chyby !== []) {
             $h .= Sablony::sprava('Stránka sa neuložila, opravte označené polia (' . count($chyby) . ').', true);
         }
-        $h .= '<form class="editor" method="post" action="' . $e($cesta) . '?a=vlastna_uloz">' . Sablony::csrf($csrf)
+        $h .= '<form class="editor" id="f-editor" method="post" action="' . $e($cesta) . '?a=vlastna_uloz">' . Sablony::csrf($csrf)
             . '<input type="hidden" name="id" value="' . $s['id'] . '"><input type="hidden" name="verzia" value="' . $s['verzia'] . '">'
             . '<button type="submit" name="krok" value="ulozit" tabindex="-1" aria-hidden="true" style="position:absolute;left:-9999px">Uložiť</button>'
             . self::pole('f-nazov', 'Nadpis stránky', '<input id="f-nazov" type="text" name="nazov" required maxlength="' . VlastnaFormular::MAX['nazov']
@@ -112,12 +112,24 @@ final class SablonaVlastnej
         }
         $h .= '<p class="male">Každá časť bloku je nepovinná; prázdny blok sa neuloží. Na počítači sú bloky vedľa seba (2–3 v riadku podľa šírky), na mobile pod sebou.</p>'
             . '<div class="tlacidla"><button type="submit" name="akcia" value="pridat"' . (count($bloky) >= VlastnaFormular::MAX_BLOKOV ? ' disabled' : '') . '>+ Pridať blok</button></div>'
-            . '<div class="tlacidla"><button type="submit" name="krok" value="ulozit">Uložiť koncept</button>'
-            . '<button type="submit" name="krok" value="nahlad">Náhľad</button>'
-            . ($zverejnena || $prava['admin'] ? '<button class="hlavne" type="submit" name="krok" value="zverejnit">Zverejniť</button>' : '')
-            . '</div>' . ($zverejnena || $prava['admin'] ? '' : '<p class="male">Prvé zverejnenie novej stránky robí admin.</p>') . '</form>';
+            . '</form>';
+        $lista = (new Lista($m['nazov'] !== '' ? $m['nazov'] : 'Vlastná stránka', ['f-editor']))
+            ->kroky('f-editor', 'Uložiť koncept', $zverejnena || $prava['admin'])
+            ->stav(($zverejnena ? '<span class="stav zverejnene">zverejnená</span>' : '<span class="stav">koncept, na webe nie je</span>')
+                . ($s['ma_koncept'] ? ' <span class="stav zmeny">neuverejnené zmeny</span>' : ''))
+            ->neulozene($chyby !== [] || $info !== '')
+            ->upravene((string) ($s['upravene'] ?? ''), (string) ($s['upravil'] ?? ''));
+        if (!$zverejnena && !$prava['admin']) {
+            $lista->info('Prvé zverejnenie novej stránky robí admin.');
+        }
+        foreach ($nahlady as [$text, $url]) {
+            $lista->odkaz('Náhľad: ' . $text, $url, true);
+        }
+        if ($zverejnena) {
+            $lista->odkaz('Stránka na webe', $adresa, true);
+        }
         if ($s['ma_koncept']) {
-            $h .= '<div class="dalsie">' . self::tlacidlo($cesta, $csrf, 'vlastna_zahodit', $s['id'], 'Zahodiť neuverejnené zmeny') . '</div>';
+            $lista->dalsie(self::tlacidlo($cesta, $csrf, 'vlastna_zahodit', $s['id'], 'Zahodiť neuverejnené zmeny'));
         }
         if ($prava['admin']) {
             $h .= '<h2>Adresa a viditeľnosť</h2><form class="editor" method="post" action="' . $e($cesta) . '?a=vlastna_adresa">' . Sablony::csrf($csrf)
@@ -127,18 +139,20 @@ final class SablonaVlastnej
                 . '<div class="tlacidla"><button type="submit">Zmeniť adresu</button></div>'
                 . '<p class="male">Neuložené zmeny blokov sa pri zmene adresy nezachovajú. Položka v menu ostane (vedie na novú adresu); staré odkazy na stránku prestanú fungovať.</p></form>';
             if ($zverejnena) {
-                $h .= '<div class="dalsie">' . self::tlacidlo($cesta, $csrf, 'vlastna_skryt', $s['id'], 'Skryť z webu (späť na koncept)') . '</div>';
+                $lista->dalsie(self::tlacidlo($cesta, $csrf, 'vlastna_skryt', $s['id'], 'Skryť z webu (späť na koncept)'));
             }
         }
         if ($prava['hlavny']) {
-            $h .= '<div class="dalsie"><form method="post" action="' . $e($cesta) . '?a=vlastna_zmazat">' . Sablony::csrf($csrf)
+            $lista->dalsie('<form method="post" action="' . $e($cesta) . '?a=vlastna_zmazat">' . Sablony::csrf($csrf)
                 . '<input type="hidden" name="id" value="' . $s['id'] . '"><label><input type="checkbox" name="potvrdit" value="1" required> Naozaj zmazať</label> '
-                . '<button class="nebezpecne" type="submit">Zmazať stránku</button></form><p class="male">Zmazanú stránku vrátite v Histórii.</p></div>';
+                . '<button class="nebezpecne" type="submit">Zmazať stránku</button></form><p class="male">Zmazanú stránku vrátite v Histórii.</p>');
         }
         if ($prava['historia']) {
             $h .= '<p class="male"><a href="' . $e($cesta) . '?a=historia&amp;polozka=' . $s['id'] . '">História zmien tejto stránky</a> (tlačidlo Vrátiť).</p>';
+            $lista->odkaz('História zmien', $cesta . '?a=historia&polozka=' . $s['id']);
         }
-        return $h . '<p><a href="' . $e($cesta) . '?a=stranky">← Späť na stránky</a></p>';
+        $lista->odkaz('← Späť na stránky', $cesta . '?a=stranky');
+        return $lista->obal($h . '<p><a href="' . $e($cesta) . '?a=stranky">← Späť na stránky</a></p>');
     }
 
     /**
