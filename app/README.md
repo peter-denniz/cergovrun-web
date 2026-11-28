@@ -114,6 +114,29 @@ Kód: `app/src/Obsah/` `Novinky` (DB), `Clanok` (polia a overenie), `CistenieHtm
 (export → generátor, náhľad, zámok); `app/src/Admin/` `NovinkyAkcie` (akcie a náhľad súborov), `SablonyNovinky`
 (zoznam), `SablonaClanku` (editor); `admin/editor.js` (panel B/I/odkaz/nadpis/zoznam nad textovým poľom).
 
+### Fotky, galéria a súbory (krok 6)
+V `config/config.php` doplň `'media_ulozisko' => __DIR__ . '/../dist/media'` (povinné; mimo repa alebo v `dist/`,
+mimo `zverejnenie_ciel` aj `nahlad_ciel`), potom `app\migruj.php` (migrácia `0006`). PHP má predvolene limit nahratia
+2 MB, preto server spúšťaj s vyšším limitom:
+```powershell
+& "$t\php\php.exe" -d upload_max_filesize=20M -d post_max_size=25M -S 127.0.0.1:8080 vyvoj\lokalny-server.php
+```
+- **Fotky:** nahratie viacerých fotiek naraz (JPEG/PNG/WebP, do 20 MB a 40 Mpx). Server overí typ podľa obsahu
+  (`getimagesize` + finfo), rozmery z hlavičky pred dekódovaním, otočí fotku podľa EXIF a znova ju zakóduje cez GD do
+  šírok 480/960/1920 px (bez zväčšovania; menšia fotka = jej vlastná šírka). EXIF (aj GPS) zmizne, originál sa neukladá.
+  Mená súborov vytvára server (`<16 hex>-<šírka>.jpg`). Popis, zmazanie (použitú fotku nedovolí zmazať).
+- **Galéria:** fotky na úvode webu klubu (`galeria.json`): poradie, popis, titulok, výrez (`50% 35%`), odobrať,
+  pridať z knižnice; Uložiť / Náhľad / Zverejniť ako pri článku (koncept zverejnenej galérie v `adm_obsah.koncept`).
+- **Súbory:** PDF (finfo + `%PDF-`) a GPX (XML bez DOCTYPE, koreň `gpx`) bez úprav, s názvom pre návštevníkov.
+- **Článok:** Hlavná fotka = výber aj z knižnice (variant 960 px, popis sa doplní z knižnice).
+- Pri každom zverejnení sa súbory knižnice skopírujú do webu klubu: `cergovrun.sk/media/<fotka>`,
+  `cergovrun.sk/media/subory/<súbor>`; v obsahu je relatívna cesta `media/…` (ako `galeria/…`).
+  Administrácia ukazuje náhľady fotiek cez `?a=media_subor&f=<meno>` (len mená z `adm_media`).
+
+Kód: `app/src/Media/` `Rozmery` (rozmery variantov), `Spracovanie` (kontrola typu, limity, EXIF, GD), `Kniznica`
+(`adm_media` + úložisko); `app/src/Obsah/Galeria.php`; `app/src/Admin/` `MediaAkcie`, `SablonyMedia`;
+`Web::nahrateSubory` (z `$_FILES`, len `is_uploaded_file`).
+
 Testy (DB `cergovrun_test` sa pri každom teste **zmaže a vytvorí nanovo**; iné nastavenie v kópii `vyvoj\phpunit.xml`):
 ```powershell
 & "$t\php\php.exe" vyvoj\vendor\bin\phpunit -c vyvoj

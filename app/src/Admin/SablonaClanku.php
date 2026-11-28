@@ -58,9 +58,13 @@ final class SablonaClanku
         $html .= self::pole('perex', 'Perex (úvod pod nadpisom)', '<textarea id="f-perex" name="perex" rows="3" maxlength="600">' . Sablony::e($h['perex'] ?? '') . '</textarea>', $chyby);
         $html .= self::pole('obsah', 'Text článku', '<div class="nastroje" data-pre="f-obsah" hidden></div><textarea id="f-obsah" name="obsah" rows="16">' . Sablony::e($h['obsah'] ?? '') . '</textarea>', $chyby);
         $html .= '<p class="male">Povolené: odseky, nadpisy, tučné, kurzíva, odkazy a zoznamy. Ostatné sa pri uložení odstráni.</p>';
-        $html .= self::pole('obrazok', 'Hlavná fotka', '<select id="f-obrazok" name="obrazok"><option value="">bez fotky</option>' . implode('', array_map(function (string $obrazok) use ($h): string {
-            return '<option value="' . Sablony::e($obrazok) . '"' . ($obrazok === ($h['obrazok'] ?? '') ? ' selected' : '') . '>' . Sablony::e($obrazok) . '</option>';
-        }, $obrazky)) . '</select>', $chyby);
+        $moznosti = '';
+        foreach ($obrazky as $obrazok => $text) {
+            $obrazok = is_int($obrazok) ? (string) $text : (string) $obrazok;
+            $moznosti .= '<option value="' . Sablony::e($obrazok) . '"' . ($obrazok === ($h['obrazok'] ?? '') ? ' selected' : '') . '>' . Sablony::e($text) . '</option>';
+        }
+        $html .= self::pole('obrazok', 'Hlavná fotka', '<select id="f-obrazok" name="obrazok"><option value="">bez fotky</option>' . $moznosti . '</select>', $chyby);
+        $html .= '<p class="male">Novú fotku nahráte v časti <a href="' . Sablony::e($cesta) . '?a=fotky">Fotky</a> (zmenší sa sama, bez EXIF); popis sa doplní z knižnice.</p>';
         $html .= self::pole('obrazok_popis', 'Popis fotky', '<input id="f-obrazok_popis" type="text" name="obrazok_popis" maxlength="200" value="' . Sablony::e($h['obrazok_popis'] ?? '') . '">', $chyby);
         $html .= '<label class="zaskrtnutie"><input type="checkbox" name="ukazka" value="1"' . (($h['ukazka'] ?? '') === '1' ? ' checked' : '') . '> Ukážkový článok (na webe na konci, so štítkom)</label>';
         $html .= '<div class="tlacidla"><button type="submit" name="krok" value="ulozit">Uložiť koncept</button><button type="submit" name="krok" value="nahlad">Náhľad</button><button class="hlavne" type="submit" name="krok" value="zverejnit">Zverejniť</button></div></form>';

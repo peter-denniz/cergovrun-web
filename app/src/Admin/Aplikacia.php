@@ -48,6 +48,7 @@ final class Aplikacia
         private string $adminUrl,
         private Closure $teraz,
         private ?NovinkyAkcie $novinky = null,
+        private ?MediaAkcie $media = null,
     ) {
         $this->cesta = self::cestaZUrl($adminUrl);
     }
@@ -61,7 +62,8 @@ final class Aplikacia
     public function spracuj(Poziadavka $p): Odpoved
     {
         $akcia = $p->akcia() === '' ? 'prehlad' : $p->akcia();
-        $definicia = self::AKCIE[$akcia] ?? ($this->novinky !== null ? (NovinkyAkcie::AKCIE[$akcia] ?? null) : null);
+        $definicia = self::AKCIE[$akcia] ?? ($this->novinky !== null ? (NovinkyAkcie::AKCIE[$akcia] ?? null) : null)
+            ?? ($this->media !== null ? (MediaAkcie::AKCIE[$akcia] ?? null) : null);
         if ($definicia === null) {
             return $this->stranka('Stránka neexistuje', '<p><a href="' . Sablony::e($this->cesta) . '">Späť</a></p>', null, 404);
         }
@@ -88,6 +90,9 @@ final class Aplikacia
 
         if (isset(NovinkyAkcie::AKCIE[$akcia]) && $this->novinky !== null && $ja !== null) {
             return $this->novinky->spracuj($akcia, $p, $ja);
+        }
+        if (isset(MediaAkcie::AKCIE[$akcia]) && $this->media !== null && $ja !== null) {
+            return $this->media->spracuj($akcia, $p, $ja);
         }
 
         return match ($akcia) {
@@ -139,7 +144,15 @@ final class Aplikacia
             $obsah .= '<div class="karta"><h2>Používatelia</h2><p>Pozvánky, roly a blokovanie účtov.</p><p><a class="tlacidlo" href="'
                 . Sablony::e($this->cesta) . '?a=pouzivatelia">Spravovať</a></p></div>';
         }
-        $obsah .= '</div><p class="male">Fotky, súbory, preteky a stránky pribudnú v ďalších krokoch.</p>';
+        if ($this->media !== null && $ja !== null && Roly::smie((string) $ja['rola'], 'fotky')) {
+            $obsah .= '<div class="karta"><h2>Fotky a galéria</h2><p>Nahratie fotiek (zmenšia sa, bez EXIF), galéria na úvode webu.</p><p><a class="tlacidlo hlavne" href="'
+                . Sablony::e($this->cesta) . '?a=fotky">Fotky</a> <a class="tlacidlo" href="' . Sablony::e($this->cesta) . '?a=galeria">Galéria</a></p></div>';
+        }
+        if ($this->media !== null && $ja !== null && Roly::smie((string) $ja['rola'], 'subory')) {
+            $obsah .= '<div class="karta"><h2>Súbory na stiahnutie</h2><p>PDF a GPX (propozície, trate).</p><p><a class="tlacidlo" href="'
+                . Sablony::e($this->cesta) . '?a=subory">Súbory</a></p></div>';
+        }
+        $obsah .= '</div><p class="male">Preteky a stránky pribudnú v ďalších krokoch.</p>';
         return $this->stranka('Prehľad', $obsah, $ja);
     }
 

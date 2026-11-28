@@ -47,6 +47,7 @@ final class NovinkyAkcie
         private readonly Relacia $relacia,
         private readonly string $cesta,
         private readonly string $adminUrl,
+        private readonly ?MediaAkcie $media = null,
     ) {
     }
 
@@ -77,16 +78,22 @@ final class NovinkyAkcie
         return rtrim($this->adminUrl, '/') . '/index.php/nahlad/';
     }
 
-    /** @return list<string> cesty fotiek galeria/… pre výber hlavnej fotky */
+    /** @return list<string> cesty fotiek pre výber hlavnej fotky (galeria/… z repa, media/… z knižnice) */
     public function obrazky(): array
+    {
+        return array_map('strval', array_keys($this->obrazkySPopisom()));
+    }
+
+    /** @return array<string, string> [cesta => text v zozname] */
+    public function obrazkySPopisom(): array
     {
         $von = [];
         foreach (scandir($this->zdroj . '/galeria') ?: [] as $f) {
             if (preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]*\.(jpe?g|png|webp)$/Di', $f) && is_file($this->zdroj . '/galeria/' . $f)) {
-                $von[] = 'galeria/' . $f;
+                $von['galeria/' . $f] = 'galeria/' . $f;
             }
         }
-        return $von;
+        return $von + ($this->media?->fotkyPreClanok() ?? []);
     }
 
     /** @param array<string, mixed> $ja */
@@ -130,7 +137,11 @@ final class NovinkyAkcie
                 return $this->stranka('Článok neexistuje', '<p><a href="' . Sablony::e($this->cesta) . '?a=novinky">Späť na zoznam</a></p>', $ja, 404);
             }
         }
-        [$data, $chyby] = Clanok::zFormulara($p->post, $clanok['data'] ?? null, $this->obrazky());
+        $form = $p->post;
+        if ($this->media !== null && trim($p->post('obrazok_popis')) === '' && str_starts_with($p->post('obrazok'), 'media/')) {
+            $form['obrazok_popis'] = $this->media->popisFotky($p->post('obrazok')); // popis z knižnice fotiek
+        }
+        [$data, $chyby] = Clanok::zFormulara($form, $clanok['data'] ?? null, $this->obrazky());
         $hodnoty = array_map(static fn (mixed $v): string => is_string($v) ? $v : '', array_intersect_key($p->post, array_flip(Clanok::KLUCE)));
         $hodnoty['ukazka'] = $p->post('ukazka') === '1' ? '1' : '';
         if ($clanok !== null) {
@@ -283,7 +294,7 @@ final class NovinkyAkcie
         $titul = $clanok === null ? 'Nový článok' : 'Úprava článku';
         $obsah = $sprava . SablonaClanku::formular($this->cesta, $this->relacia->csrfToken(), $hodnoty, $chyby,
             $clanok === null ? null : ['id' => $clanok['id'], 'stav' => $clanok['stav'], 'verzia' => $clanok['verzia'], 'ma_koncept' => $clanok['ma_koncept']],
-            $this->obrazky(), Clanok::KATEGORIE, $nahlad);
+            $this->obrazkySPopisom(), Clanok::KATEGORIE, $nahlad);
         return $this->stranka($titul, $obsah, $ja, $status, ['editor.js']);
     }
 

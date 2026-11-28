@@ -49,6 +49,7 @@ abstract class DbTestCase extends TestCase
     protected function setUp(): void
     {
         $this->db = self::$spojenie;
+        $this->db->exec('DELETE FROM adm_media');
         $this->db->exec('DELETE FROM adm_obsah');
         $this->db->exec('DELETE FROM adm_stranky');
         $this->db->exec('DELETE FROM adm_nastavenia');

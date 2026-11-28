@@ -40,6 +40,10 @@ return [
     // ],
     // Náhľady konceptov (neverejné, vydáva ich administrácia po prihlásení); predvolene systémový temp/cergovrun-nahlad.
     // 'nahlad_ciel' => __DIR__ . '/../dist/nahlad',
+    // Fotky a súbory (krok 6): úložisko nahratých médií (varianty fotiek bez EXIF, PDF/GPX). Povinné.
+    // Mimo webrootu, mimo zverejnenie_ciel aj nahlad_ciel; mimo repa alebo v dist/<priečinok>. Pri zverejnení sa
+    // súbory skopírujú do webu klubu (cergovrun.sk/media/…). Lokálne: __DIR__ . '/../dist/media'.
+    'media_ulozisko' => '/cesta/mimo/webrootu/media',
     // Zdroj šablón a spoločných súborov webu (koreň repa); predvolene priečinok nad app/.
     // 'web_zdroj' => '/cesta/k/repu',
 ];

@@ -177,9 +177,11 @@ final class Generator
      * priečinok vymení premenovaním: starý -> .stary-*, nový -> miesto starého, starý sa zmaže. Pri chybe pred
      * výmenou ostane $ciel nezmenený. Vráti [kľúč webu alebo doména => priečinok].
      * Pri $spoj berie domény z adries bez náhľadu (rovnako ako zostav.py --nahlad --spoj).
+     * $navyse: súbory pridané do hotového webu pred výmenou (médiá z knižnice, krok 6), [kľúč webu => [cesta => zdroj]].
+     * @param array<string, array<string, string>> $navyse
      * @return array<string, string>
      */
-    public function zverejni(string $ciel, bool $nahlad = false, ?array $weby = null, bool $spoj = false): array
+    public function zverejni(string $ciel, bool $nahlad = false, ?array $weby = null, bool $spoj = false, array $navyse = []): array
     {
         Subory::priecinok($ciel);
         $ciel = rtrim($ciel, '\\/');
@@ -192,6 +194,11 @@ final class Generator
                 Subory::zmaz("{$docasny}/_weby");
             } else {
                 $nove = $this->zostav($docasny, $nahlad, $weby);
+            }
+            foreach ($navyse as $kluc => $subory) {
+                if (isset($nove[$kluc])) {
+                    self::pridajSubory($nove[$kluc], $subory);
+                }
             }
         } catch (Throwable $e) {
             Subory::zmaz($docasny);
@@ -231,6 +238,31 @@ final class Generator
         }
         Subory::zmaz($docasny);
         return $vysledok;
+    }
+
+    /**
+     * Skopíruje súbory do hotového webu. Cesta = relatívna, len bezpečné časti (bez .., skrytých súborov);
+     * existujúci súbor webu sa neprepíše (médiá nesmú nahradiť šablónu ani dáta).
+     * @param array<string, string> $subory [cesta vo webe => zdrojový súbor]
+     */
+    public static function pridajSubory(string $web, array $subory): void
+    {
+        foreach ($subory as $cesta => $zdroj) {
+            $cesta = (string) $cesta;
+            foreach (explode('/', $cesta) as $cast) {
+                if (!preg_match('/^[A-Za-z0-9_][A-Za-z0-9._-]*$/D', $cast)) {
+                    throw new RuntimeException("Neplatná cesta súboru {$cesta}");
+                }
+            }
+            $kam = $web . '/' . $cesta;
+            if (file_exists($kam)) {
+                throw new RuntimeException("Súbor {$cesta} vo webe už existuje");
+            }
+            Subory::priecinok(dirname($kam));
+            if (!is_file($zdroj) || !copy($zdroj, $kam)) {
+                throw new RuntimeException("Kopírovanie {$zdroj} zlyhalo");
+            }
+        }
     }
 
     private static function povinne(mixed $pole, string $kluc): mixed

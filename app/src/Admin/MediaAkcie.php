@@ -1,0 +1,351 @@
+<?php
+declare(strict_types=1);
+
+namespace Cergovrun\Admin;
+
+use Cergovrun\Media\Kniznica;
+use Cergovrun\Obsah\Galeria;
+use Cergovrun\Obsah\Zverejnenie;
+use DomainException;
+use Throwable;
+
+/**
+ * Akcie Fotky, Galéria a Súbory (krok 6). Metódu, CSRF a oprávnenie (fotky / subory) overí Aplikacia::spracuj
+ * pred zavolaním. Nahraté súbory prídu v Poziadavka::subory (Web overil is_uploaded_file), meno od používateľa
+ * sa používa len na zobrazenie. Spracovanie a kontrolu typu robí Media\Spracovanie.
+ */
+final class MediaAkcie
+{
+    public const AKCIE = [
+        'fotky' => [['GET'], 'fotky'],
+        'fotky_nahrat' => [['POST'], 'fotky'],
+        'fotka_upravit' => [['POST'], 'fotky'],
+        'fotka_zmazat' => [['POST'], 'fotky'],
+        'galeria' => [['GET'], 'fotky'],
+        'galeria_uloz' => [['POST'], 'fotky'],
+        'galeria_zahodit' => [['POST'], 'fotky'],
+        'media_subor' => [['GET'], 'fotky'],
+        'subory' => [['GET'], 'subory'],
+        'subor_nahrat' => [['POST'], 'subory'],
+        'subor_upravit' => [['POST'], 'subory'],
+        'subor_zmazat' => [['POST'], 'subory'],
+    ];
+
+    /** Najviac súborov v jednom nahratí (PHP max_file_uploads je predvolene 20). */
+    public const MAX_NARAZ = 20;
+
+    public function __construct(
+        private readonly Kniznica $kniznica,
+        private readonly Galeria $galeria,
+        private readonly Zverejnenie $zverejnenie,
+        private readonly string $zdroj,
+        private readonly Relacia $relacia,
+        private readonly string $cesta,
+        private readonly string $adresaNahladu,
+    ) {
+    }
+
+    /** @param array<string, mixed> $ja */
+    public function spracuj(string $akcia, Poziadavka $p, array $ja): Odpoved
+    {
+        try {
+            return match ($akcia) {
+                'fotky' => $this->fotky($ja),
+                'fotky_nahrat' => $this->nahratFotky($p, $ja),
+                'fotka_upravit' => $this->upravit($p, 'fotky'),
+                'fotka_zmazat' => $this->zmazat($p, 'fotky'),
+                'galeria' => $this->galeria($ja, nahlad: $p->get('nahlad')),
+                'galeria_uloz' => $this->ulozGaleriu($p, $ja),
+                'galeria_zahodit' => $this->zahoditGaleriu($ja),
+                'media_subor' => $this->suborAdmin($p),
+                'subory' => $this->subory($ja),
+                'subor_nahrat' => $this->nahratSubor($p, $ja),
+                'subor_upravit' => $this->upravit($p, 'subory'),
+                'subor_zmazat' => $this->zmazat($p, 'subory'),
+            };
+        } catch (DomainException $e) {
+            $this->relacia->nastavSpravu('!' . $e->getMessage());
+            return Odpoved::presmeruj($this->cesta . '?a=' . (str_starts_with($akcia, 'subor') ? 'subory' : 'fotky'));
+        }
+    }
+
+    /** Fotky knižnice v tvare pre výber v článku: [cesta variantu článku => popis]. @return array<string, string> */
+    public function fotkyPreClanok(): array
+    {
+        $von = [];
+        foreach ($this->kniznica->zoznam('fotka') as $m) {
+            $von[Kniznica::webCesta($m, Kniznica::SIRKA_CLANKU)] = ($m['popis'] !== '' ? $m['popis'] : $m['povodne_meno']) . ' (' . $m['sirka'] . '×' . $m['vyska'] . ')';
+        }
+        return $von;
+    }
+
+    /** Popis fotky knižnice podľa cesty v článku (predvyplnenie obrazok_popis). */
+    public function popisFotky(string $cesta): string
+    {
+        foreach ($this->kniznica->zoznam('fotka') as $m) {
+            if (Kniznica::webCesta($m, Kniznica::SIRKA_CLANKU) === $cesta) {
+                return $m['popis'];
+            }
+        }
+        return '';
+    }
+
+    /** @param array<string, mixed> $ja */
+    private function fotky(array $ja): Odpoved
+    {
+        $obsah = Sablony::flash($this->relacia->vezmiSpravu())
+            . SablonyMedia::fotky($this->cesta, $this->relacia->csrfToken(), $this->kniznica->zoznam('fotka'), $this->pouzitia('fotka'));
+        return $this->stranka('Fotky', $obsah, $ja, 'fotky');
+    }
+
+    /** @param array<string, mixed> $ja */
+    private function nahratFotky(Poziadavka $p, array $ja): Odpoved
+    {
+        $subory = $p->subory('fotky');
+        if ($subory === [] || (count($subory) === 1 && $subory[0]['chyba'] === UPLOAD_ERR_NO_FILE)) {
+            throw new DomainException('Vyberte aspoň jednu fotku.');
+        }
+        if (count($subory) > self::MAX_NARAZ) {
+            throw new DomainException('Naraz sa dá nahrať najviac ' . self::MAX_NARAZ . ' fotiek.');
+        }
+        $popis = Kniznica::overPopis($p->post('popis'), 200);
+        $ok = 0;
+        $chyby = [];
+        $nove = [];
+        foreach ($subory as $s) {
+            $meno = Kniznica::cisteMeno($s['meno']);
+            try {
+                self::overNahratie($s);
+                $nove[] = $this->kniznica->pridajFotku($s['cesta'], $meno, $popis, (int) $ja['id']);
+                $ok++;
+            } catch (DomainException $e) {
+                $chyby[] = ($meno !== '' ? $meno : 'súbor') . ': ' . $e->getMessage();
+            }
+        }
+        $sprava = $ok > 0 ? 'Nahraté fotky: ' . $ok . '.' : '';
+        if ($chyby !== []) {
+            $this->relacia->nastavSpravu('!' . trim($sprava . ' Nenahrané: ' . implode(' ', $chyby)));
+        } else {
+            $this->relacia->nastavSpravu($sprava . ' Fotky sú pripravené v 2–3 veľkostiach, bez údajov o polohe (EXIF).');
+        }
+        return Odpoved::presmeruj($this->cesta . '?a=fotky');
+    }
+
+    private function upravit(Poziadavka $p, string $kam): Odpoved
+    {
+        $m = $this->polozka($p, $kam);
+        $this->kniznica->upravPopis($m['id'], $p->post('popis'));
+        $this->relacia->nastavSpravu($kam === 'fotky' ? 'Popis fotky je uložený.' : 'Názov súboru je uložený.');
+        return Odpoved::presmeruj($this->cesta . '?a=' . $kam);
+    }
+
+    private function zmazat(Poziadavka $p, string $kam): Odpoved
+    {
+        $m = $this->polozka($p, $kam);
+        $this->kniznica->zmaz($m['id']);
+        $this->relacia->nastavSpravu(($kam === 'fotky' ? 'Fotka je zmazaná' : 'Súbor je zmazaný')
+            . '. Z webu zmizne pri ďalšom zverejnení.');
+        return Odpoved::presmeruj($this->cesta . '?a=' . $kam);
+    }
+
+    /** @param array<string, mixed> $ja */
+    private function galeria(array $ja, ?array $fotky = null, array $chyby = [], string $sprava = '', int $status = 200,
+        string $nahlad = ''): Odpoved
+    {
+        $album = $this->galeria->najdi();
+        if ($album === null) {
+            return $this->stranka('Galéria', Sablony::sprava('Galéria v databáze chýba (najprv treba importovať data/*.json).', true), $ja, 'galeria', 404);
+        }
+        $obsah = ($sprava !== '' ? $sprava : Sablony::flash($this->relacia->vezmiSpravu()))
+            . SablonyMedia::galeria($this->cesta, $this->relacia->csrfToken(), $album, $fotky ?? array_values($album['data']['fotky'] ?? []),
+                $chyby, $this->fotkyPreGaleriu(), $this->nahladyAdmin(), $this->adresaNahladu($nahlad));
+        return $this->stranka('Galéria', $obsah, $ja, 'galeria', $status);
+    }
+
+    /** @param array<string, mixed> $ja */
+    private function ulozGaleriu(Poziadavka $p, array $ja): Odpoved
+    {
+        $krok = in_array($p->post('krok'), ['ulozit', 'nahlad', 'zverejnit'], true) ? $p->post('krok') : 'ulozit';
+        $riadky = is_array($p->post['fotky'] ?? null) ? $p->post['fotky'] : [];
+        $fotky = [];
+        foreach (array_slice($riadky, 0, 500, true) as $i => $r) {
+            if (!is_array($r) || ($r['odobrat'] ?? '') === '1') {
+                continue;
+            }
+            $fotky[] = ['r' => $r, 'poradie' => is_numeric($r['poradie'] ?? null) ? (float) $r['poradie'] : (float) $i, 'i' => count($fotky)];
+        }
+        usort($fotky, static fn (array $a, array $b): int => [$a['poradie'], $a['i']] <=> [$b['poradie'], $b['i']]);
+        $fotky = array_map(static fn (array $f): array => $f['r'], $fotky);
+        $povolene = $this->fotkyPreGaleriu();
+        $pridat = $p->post('pridat');
+        if ($pridat !== '') {
+            $fotky[] = ['subor' => $pridat, 'popis' => $this->popisPodlaCesty($pridat), 'titulok' => '', 'vyrez' => ''];
+        }
+        [$overene, $chyby] = Galeria::overFotky($fotky, array_keys($povolene));
+        if ($chyby !== []) {
+            return $this->galeria($ja, $overene, $chyby, Sablony::sprava('Galéria sa neuložila, doplňte alebo opravte označené fotky.', true), 422);
+        }
+        $id = $this->galeria->uloz($overene, (int) $p->post('verzia'), (int) $ja['id']);
+        if ($krok === 'zverejnit') {
+            try {
+                $this->zverejnenie->zverejni(fn () => $this->galeria->oznacZverejnene((int) $ja['id']));
+                $this->relacia->nastavSpravu('Galéria je zverejnená na webe.');
+            } catch (DomainException $e) {
+                $this->relacia->nastavSpravu('!' . $e->getMessage());
+            } catch (Throwable $e) {
+                self::log($e);
+                $this->relacia->nastavSpravu('!Galéria je uložená, ale zverejnenie zlyhalo, na webe sa nič nezmenilo.');
+            }
+        } elseif ($krok === 'nahlad') {
+            try {
+                $pid = $this->zverejnenie->nahlad($id, (string) $this->galeria->pracovnaVerzia(), $this->adresaNahladu);
+                $this->relacia->pridajNahlad($pid);
+                $this->relacia->nastavSpravu('Galéria je uložená.');
+                return Odpoved::presmeruj($this->cesta . '?a=galeria&nahlad=' . $pid);
+            } catch (Throwable $e) {
+                self::log($e);
+                $this->relacia->nastavSpravu('!Galéria je uložená, ale náhľad sa nepodarilo pripraviť.');
+            }
+        } else {
+            $this->relacia->nastavSpravu('Galéria je uložená. Na webe sa prejaví po zverejnení.');
+        }
+        return Odpoved::presmeruj($this->cesta . '?a=galeria');
+    }
+
+    /** @param array<string, mixed> $ja */
+    private function zahoditGaleriu(array $ja): Odpoved
+    {
+        $this->galeria->zahodZmeny((int) $ja['id']);
+        $this->relacia->nastavSpravu('Neuverejnené zmeny galérie sú zahodené.');
+        return Odpoved::presmeruj($this->cesta . '?a=galeria');
+    }
+
+    /** @param array<string, mixed> $ja */
+    private function subory(array $ja): Odpoved
+    {
+        $obsah = Sablony::flash($this->relacia->vezmiSpravu())
+            . SablonyMedia::subory($this->cesta, $this->relacia->csrfToken(), $this->kniznica->zoznam('subor'), $this->pouzitia('subor'));
+        return $this->stranka('Súbory na stiahnutie', $obsah, $ja, 'subory');
+    }
+
+    /** @param array<string, mixed> $ja */
+    private function nahratSubor(Poziadavka $p, array $ja): Odpoved
+    {
+        $s = $p->subory('subor')[0] ?? null;
+        if ($s === null || $s['chyba'] === UPLOAD_ERR_NO_FILE) {
+            throw new DomainException('Vyberte súbor.');
+        }
+        self::overNahratie($s);
+        $this->kniznica->pridajSubor($s['cesta'], $s['meno'], $p->post('nazov'), (int) $ja['id']);
+        $this->relacia->nastavSpravu('Súbor je nahratý. Na webe bude po ďalšom zverejnení.');
+        return Odpoved::presmeruj($this->cesta . '?a=subory');
+    }
+
+    /** Súbor z úložiska pre administráciu (?a=media_subor&f=<meno>): len registrované mená. */
+    private function suborAdmin(Poziadavka $p): Odpoved
+    {
+        $s = $this->kniznica->suborPreAdmin($p->get('f'));
+        if ($s === null) {
+            return new Odpoved(404, 'Nenájdené', ['Content-Type' => 'text/plain; charset=utf-8']);
+        }
+        $hlavicky = ['Content-Type' => $s['typ'], 'Cache-Control' => 'private, max-age=3600'];
+        if (!str_starts_with($s['typ'], 'image/')) {
+            $hlavicky['Content-Disposition'] = 'attachment; filename="' . basename($s['cesta']) . '"';
+        }
+        return new Odpoved(200, (string) file_get_contents($s['cesta']), $hlavicky);
+    }
+
+    /** @param array{meno:string, cesta:string, chyba:int} $s */
+    private static function overNahratie(array $s): void
+    {
+        $chyba = match ($s['chyba']) {
+            UPLOAD_ERR_OK => null,
+            UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => 'Súbor je príliš veľký.',
+            UPLOAD_ERR_PARTIAL => 'Súbor sa nenahral celý, skúste to znova.',
+            UPLOAD_ERR_NO_FILE => 'Nebol vybraný žiadny súbor.',
+            default => 'Nahratie zlyhalo na serveri.',
+        };
+        if ($chyba !== null) {
+            throw new DomainException($chyba);
+        }
+    }
+
+    /** @return array<string, mixed> */
+    private function polozka(Poziadavka $p, string $kam): array
+    {
+        $id = filter_var($p->post('id'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $m = $id === false ? null : $this->kniznica->najdi($id);
+        if ($m === null || $m['druh'] !== ($kam === 'fotky' ? 'fotka' : 'subor')) {
+            throw new DomainException('Položka neexistuje.');
+        }
+        return $m;
+    }
+
+    /**
+     * Povolené fotky galérie: galeria/* z repa + najväčší variant každej fotky knižnice. [cesta => popis].
+     * @return array<string, string>
+     */
+    private function fotkyPreGaleriu(): array
+    {
+        $von = [];
+        foreach (scandir($this->zdroj . '/galeria') ?: [] as $f) {
+            if (preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]*\.(jpe?g|png|webp)$/Di', $f) && is_file($this->zdroj . '/galeria/' . $f)) {
+                $von['galeria/' . $f] = 'galeria/' . $f;
+            }
+        }
+        foreach ($this->kniznica->zoznam('fotka') as $m) {
+            $von[Kniznica::webCesta($m)] = ($m['popis'] !== '' ? $m['popis'] : $m['povodne_meno']) . ' (' . $m['sirka'] . '×' . $m['vyska'] . ')';
+        }
+        return $von;
+    }
+
+    /** [cesta v galérii => meno náhľadového variantu pre administráciu] @return array<string, string> */
+    private function nahladyAdmin(): array
+    {
+        $von = [];
+        foreach ($this->kniznica->zoznam('fotka') as $m) {
+            $von[Kniznica::webCesta($m)] = Kniznica::nahladovy($m);
+        }
+        return $von;
+    }
+
+    private function popisPodlaCesty(string $cesta): string
+    {
+        foreach ($this->kniznica->zoznam('fotka') as $m) {
+            if (Kniznica::webCesta($m) === $cesta) {
+                return $m['popis'];
+            }
+        }
+        return '';
+    }
+
+    /** @return array<int, list<string>> [id => kde sa používa] */
+    private function pouzitia(string $druh): array
+    {
+        $von = [];
+        foreach ($this->kniznica->zoznam($druh) as $m) {
+            $von[$m['id']] = $this->kniznica->pouzitie($m);
+        }
+        return $von;
+    }
+
+    /** Adresa náhľadu galérie (úvod webu klubu), len pre náhľad tejto relácie. */
+    private function adresaNahladu(string $pid): ?string
+    {
+        if (!preg_match('/^[0-9a-f]{32}$/D', $pid) || !$this->relacia->smieNahlad($pid)) {
+            return null;
+        }
+        return $this->adresaNahladu . $pid . '/' . $this->zverejnenie->priecinokWebu('klub') . '/#galeria';
+    }
+
+    /** @param array<string, mixed> $ja */
+    private function stranka(string $titul, string $obsah, array $ja, string $sekcia, int $status = 200): Odpoved
+    {
+        return new Odpoved($status, Sablony::stranka($titul, $obsah, $this->cesta, $this->relacia->csrfToken(), $ja, $sekcia));
+    }
+
+    private static function log(Throwable $e): void
+    {
+        error_log('Administrácia Čergovrun (médiá): ' . $e->getMessage() . ' v ' . $e->getFile() . ':' . $e->getLine());
+    }
+}

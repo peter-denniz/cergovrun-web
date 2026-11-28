@@ -41,6 +41,9 @@ final class Sablony
     public const MENU = [
         '' => ['Prehľad', 'prehlad'],
         'novinky' => ['Novinky', 'novinky'],
+        'fotky' => ['Fotky', 'fotky'],
+        'galeria' => ['Galéria', 'fotky'],
+        'subory' => ['Súbory', 'subory'],
         'pouzivatelia' => ['Používatelia', 'pouzivatelia'],
     ];
 

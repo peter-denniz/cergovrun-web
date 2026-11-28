@@ -5,6 +5,7 @@ namespace Cergovrun\Obsah;
 
 use Cergovrun\Generator\Generator;
 use Cergovrun\Generator\Subory;
+use Cergovrun\Media\Kniznica;
 use Closure;
 use PDO;
 use RuntimeException;
@@ -39,11 +40,23 @@ final class Zverejnenie
         private readonly string $ciel,
         private readonly string $nahladCiel,
         private readonly array $adresy = [],
+        private readonly ?Kniznica $media = null,
     ) {
         self::overCiel($zdroj, $ciel);
         self::overCiel($zdroj, $nahladCiel);
         if (self::kanonicka($ciel) === self::kanonicka($nahladCiel)) {
             throw new RuntimeException('Náhľad a zverejnenie musia mať rôzne priečinky');
+        }
+        if ($media !== null) {
+            // úložisko médií nesmie byť v repe ani v priečinku, ktorý generátor maže
+            self::overCiel($zdroj, $media->ulozisko());
+            $m = self::kanonicka($media->ulozisko());
+            foreach ([$ciel, $nahladCiel] as $c) {
+                $c = self::kanonicka($c);
+                if ($m === $c || str_starts_with($m, $c . '/') || str_starts_with($c, $m . '/')) {
+                    throw new RuntimeException('Úložisko médií musí byť mimo cieľa zverejnenia aj náhľadu');
+                }
+            }
         }
     }
 
@@ -67,7 +80,7 @@ final class Zverejnenie
                     $weby[$web]['adresa'] = $adresa;
                 }
             }
-            $vysledok = (new Generator($this->zdroj, $data))->zverejni($this->ciel, weby: $weby);
+            $vysledok = (new Generator($this->zdroj, $data))->zverejni($this->ciel, weby: $weby, navyse: $this->mediaNaWeb());
             $this->db->commit();
             return $vysledok;
         } catch (Throwable $e) {
@@ -99,7 +112,12 @@ final class Zverejnenie
                 $priecinok = (string) ($stranky[$web]['priecinok'] ?? $web);
                 $weby[$web]['adresa'] = rtrim($adresaNahladu, '/') . '/' . $pid . '/' . $priecinok . '/';
             }
-            $generator->zostav($this->priecinokNahladu($pid), false, $weby);
+            $hotove = $generator->zostav($this->priecinokNahladu($pid), false, $weby);
+            foreach ($this->mediaNaWeb() as $web => $subory) {
+                if (isset($hotove[$web])) {
+                    Generator::pridajSubory($hotove[$web], $subory);
+                }
+            }
         } catch (Throwable $e) {
             Subory::zmaz($this->priecinokNahladu($pid));
             throw $e;
@@ -121,6 +139,15 @@ final class Zverejnenie
     public function priecinokWebu(string $web): string
     {
         return (string) ((new Generator($this->zdroj))->stranky()[$web]['priecinok'] ?? $web);
+    }
+
+    /**
+     * Médiá z knižnice idú do webu klubu (media/…), lebo cergovrun.sk/media/ používajú všetky weby.
+     * @return array<string, array<string, string>>
+     */
+    private function mediaNaWeb(): array
+    {
+        return $this->media === null ? [] : ['klub' => $this->media->suboryNaWeb()];
     }
 
     /** @param array<int, string> $navyse */

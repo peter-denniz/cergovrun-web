@@ -5,6 +5,9 @@ namespace Cergovrun\Admin;
 
 use Cergovrun\Db;
 use Cergovrun\Konfig;
+use Cergovrun\Media\Kniznica;
+use Cergovrun\Media\Spracovanie;
+use Cergovrun\Obsah\Galeria;
 use Cergovrun\Obsah\Novinky;
 use Cergovrun\Obsah\Zverejnenie;
 use Cergovrun\Prostredie;
@@ -38,19 +41,25 @@ final class Web
             $pouzivatelia = new Pouzivatelia($db);
             $cesta = Aplikacia::cestaZUrl($adminUrl);
             $zdroj = (string) ($konfig['web_zdroj'] ?? dirname(__DIR__, 3));
+            $kniznica = new Kniznica($db, (string) ($konfig['media_ulozisko'] ?? ''), new Spracovanie(), $teraz);
+            $zverejnenie = new Zverejnenie(
+                $db,
+                $zdroj,
+                (string) ($konfig['zverejnenie_ciel'] ?? ''),
+                (string) ($konfig['nahlad_ciel'] ?? sys_get_temp_dir() . '/cergovrun-nahlad'),
+                is_array($konfig['zverejnenie_adresy'] ?? null) ? $konfig['zverejnenie_adresy'] : [],
+                $kniznica,
+            );
+            $adresaNahladu = rtrim($adminUrl, '/') . '/index.php/nahlad/';
+            $media = new MediaAkcie($kniznica, new Galeria($db, $teraz), $zverejnenie, $zdroj, $relacia, $cesta, $adresaNahladu);
             $novinky = new NovinkyAkcie(
                 new Novinky($db, $teraz),
-                new Zverejnenie(
-                    $db,
-                    $zdroj,
-                    (string) ($konfig['zverejnenie_ciel'] ?? ''),
-                    (string) ($konfig['nahlad_ciel'] ?? sys_get_temp_dir() . '/cergovrun-nahlad'),
-                    is_array($konfig['zverejnenie_adresy'] ?? null) ? $konfig['zverejnenie_adresy'] : [],
-                ),
+                $zverejnenie,
                 $zdroj,
                 $relacia,
                 $cesta,
                 $adminUrl,
+                $media,
             );
             $app = new Aplikacia(
                 $pouzivatelia,
@@ -61,7 +70,17 @@ final class Web
                 $adminUrl,
                 $teraz,
                 $novinky,
+                $media,
             );
+            $metoda = (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET');
+            if ($metoda === 'POST' && $_POST === [] && $_FILES === [] && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
+                // nad post_max_size PHP zahodí celé telo (aj CSRF) – jasná správa namiesto „Formulár vypršal“
+                $odpoved = new Odpoved(413, Sablony::stranka('Príliš veľké nahratie', Sablony::sprava('Súbory sú spolu príliš veľké (server prijme najviac '
+                    . ini_get('post_max_size') . 'B naraz). Nahrajte menej alebo menšie súbory.', true)
+                    . '<p><a href="' . Sablony::e($cesta) . '?a=fotky">Späť</a></p>', $cesta, $relacia->csrfToken()));
+                self::posli($odpoved);
+                return;
+            }
             $get = $_GET;
             // Náhľad: <cesta>index.php/nahlad/<id>/<súbor> (relatívne odkazy webu potrebujú skutočnú cestu, nie ?a=)
             $uri = (string) parse_url((string) ($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH);
@@ -70,21 +89,58 @@ final class Web
                 $get = ['a' => 'nahlad_subor', 'p' => rawurldecode(substr($uri, strlen($predpona)))];
             }
             $odpoved = $app->spracuj(new Poziadavka(
-                (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'),
+                $metoda,
                 $get,
                 $_POST,
                 (string) ($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0'),
+                self::nahrateSubory($_FILES),
             ));
         } catch (Throwable $e) {
             error_log('Administrácia Čergovrun: ' . $e->getMessage() . ' v ' . $e->getFile() . ':' . $e->getLine());
             $odpoved = new Odpoved(500, '<!doctype html><meta charset="utf-8"><title>Chyba</title>'
                 . '<p>Administrácia má chybu. Skúste to neskôr alebo kontaktujte správcu.</p>', ['Content-Type' => 'text/html; charset=utf-8']);
         }
+        self::posli($odpoved);
+    }
+
+    private static function posli(Odpoved $odpoved): void
+    {
         http_response_code($odpoved->status);
         foreach ($odpoved->hlavicky as $meno => $hodnota) {
             header($meno . ': ' . $hodnota);
         }
         echo $odpoved->telo;
+    }
+
+    /**
+     * $_FILES → [pole => list {meno, cesta, chyba}] (aj pri name="fotky[]"). Súbor, ktorý PHP nenahralo cez HTTP
+     * (is_uploaded_file), dostane chybu UPLOAD_ERR_NO_FILE a prázdnu cestu, takže sa nikdy nečíta cudzia cesta.
+     * @param array<string, mixed> $files
+     * @return array<string, list<array{meno:string, cesta:string, chyba:int}>>
+     */
+    public static function nahrateSubory(array $files): array
+    {
+        $von = [];
+        foreach ($files as $pole => $f) {
+            if (!is_array($f) || !isset($f['name'], $f['tmp_name'], $f['error'])) {
+                continue;
+            }
+            $mena = is_array($f['name']) ? $f['name'] : [$f['name']];
+            $cesty = is_array($f['tmp_name']) ? $f['tmp_name'] : [$f['tmp_name']];
+            $chyby = is_array($f['error']) ? $f['error'] : [$f['error']];
+            foreach ($mena as $i => $meno) {
+                $cesta = $cesty[$i] ?? '';
+                $chyba = (int) ($chyby[$i] ?? UPLOAD_ERR_NO_FILE);
+                if (!is_string($meno) || !is_string($cesta)) {
+                    continue; // hlbšie vnorené polia formulára nepoužívame
+                }
+                if ($chyba === UPLOAD_ERR_OK && !is_uploaded_file($cesta)) {
+                    [$cesta, $chyba] = ['', UPLOAD_ERR_NO_FILE];
+                }
+                $von[(string) $pole][] = ['meno' => $meno, 'cesta' => $chyba === UPLOAD_ERR_OK ? $cesta : '', 'chyba' => $chyba];
+            }
+        }
+        return $von;
     }
 
     /** @param array<string, mixed> $konfig */
