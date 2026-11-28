@@ -3,6 +3,9 @@
    Na Netlify náhľade bez Stravy a backendu: rebríček má ukážkové dáta, záznam z formulára žije len v pamäti stránky. */
 .vyzvy .tag{margin-left:8px}
 .vyzvy .shead h1{font-size:clamp(34px,4.4vw,58px);line-height:1}
+.vyzvy .vtext{max-width:68ch;margin:-6px 0 22px;color:var(--mute)}
+.vyzvy .vtext p{margin:0 0 8px}.vyzvy .vtext p:last-child{margin-bottom:0}
+.vyzvy .vtext a{color:inherit;text-decoration:underline}
 .vyzvy .stage{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start}
 @media (max-width:900px){.vyzvy .stage{grid-template-columns:1fr}}
 .vyzvy .mh{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
