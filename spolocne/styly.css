@@ -70,6 +70,9 @@ header.top .bar{padding-block:10px}
 nav{display:flex;gap:6px 26px;flex-wrap:wrap;align-items:center}
 nav a{font-size:11px;letter-spacing:.18em;text-transform:uppercase;text-decoration:none;color:var(--mute);padding:10px 0}
 nav a:hover{color:var(--ink)}
+/* zvýraznená položka menu (napr. 2 %): tučná, limetková ako trasa a hlavné tlačidlo */
+header.top nav a.zvyraznene{color:var(--lime);font-weight:700}
+header.top nav a.zvyraznene:hover{color:var(--ink)}
 /* prepínač jazyka SK/EN (len weby s anglickou verziou): za menu, na mobile vedľa ☰ */
 .bar>.lang{font-size:11px;letter-spacing:.14em;text-decoration:none;color:var(--ink);border:1px solid var(--rule);border-radius:999px;padding:5px 10px}
 .bar>.lang:hover{border-color:var(--ink)}
