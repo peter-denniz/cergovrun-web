@@ -1,0 +1,24 @@
+<?php
+declare(strict_types=1);
+
+namespace Cergovrun\Obsah;
+
+/**
+ * Zoznam súborov data/*.json a ich zhoda s typmi v adm_obsah.
+ * tvar: zoznam = pole objektov (kľúč z poľa `kluc`), jeden = jeden objekt (pevný kľúč), mapa = trate.json (trasa => body).
+ */
+final class Typy
+{
+    /** @var array<string, array{typ:string, tvar:string, rozlozenie:string, kluc:string}> */
+    public const SUBORY = [
+        'novinky.json' => ['typ' => 'novinka', 'tvar' => 'zoznam', 'rozlozenie' => Formatovac::ENTITY, 'kluc' => 'slug'],
+        'preteky.json' => ['typ' => 'pretek', 'tvar' => 'zoznam', 'rozlozenie' => Formatovac::ENTITY, 'kluc' => 'slug'],
+        'vybehy.json' => ['typ' => 'vybeh', 'tvar' => 'zoznam', 'rozlozenie' => Formatovac::RIADKY, 'kluc' => 'id'],
+        'klub.json' => ['typ' => 'klub', 'tvar' => 'jeden', 'rozlozenie' => Formatovac::OBJEKT, 'kluc' => 'klub'],
+        'galeria.json' => ['typ' => 'album', 'tvar' => 'jeden', 'rozlozenie' => Formatovac::OBJEKT, 'kluc' => 'galeria'],
+        'trate.json' => ['typ' => 'trat', 'tvar' => 'mapa', 'rozlozenie' => Formatovac::TRATE, 'kluc' => ''],
+    ];
+
+    /** Kľúč v adm_nastavenia pre poznámku `_popis` na začiatku trate.json. */
+    public const NASTAVENIE_TRATE_POPIS = 'trate._popis';
+}

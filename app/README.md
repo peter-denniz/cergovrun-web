@@ -75,6 +75,14 @@ prihlásenie redaktora (Používatelia = 403), Zabudnuté heslo.
 | `Tokeny.php` | pozvánky a obnova hesla: v DB len SHA-256, 1 h, jednorazové |
 | `Relacia.php`, `Hesla.php`, `Posta.php`, `SuborovaPosta.php`, `Sablony.php` | relácia + CSRF, Argon2id, e-maily, HTML |
 
+### Import a export obsahu (krok 3)
+```powershell
+& "$t\php\php.exe" app\importuj.php [zdroj] [--prepis]   # data/*.json -> adm_obsah (zdroj predvolene data/, len číta)
+& "$t\php\php.exe" app\exportuj.php cielovy-priecinok [--vsetko]  # DB -> *.json v rovnakom tvare (nie priamo do data/)
+```
+Import odmietne typ, ktorý už v DB je (`--prepis` ho zmaže a nahrá znova); export dáva len zverejnené položky
+(`--vsetko` aj koncepty). Kód: `app/src/Obsah/` (`Typy` súbory a typy, `Formatovac` tvar JSON, `Import`, `Export`).
+
 Testy (DB `cergovrun_test` sa pri každom teste **zmaže a vytvorí nanovo**; iné nastavenie v kópii `vyvoj\phpunit.xml`):
 ```powershell
 & "$t\php\php.exe" vyvoj\vendor\bin\phpunit -c vyvoj

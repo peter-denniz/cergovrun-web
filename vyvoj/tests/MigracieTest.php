@@ -48,16 +48,16 @@ final class MigracieTest extends TestCase
     {
         $nove = (new Migracie($this->db, Migracie::predvolenyPriecinok()))->spusti();
 
-        self::assertSame(['0001_adm_pouzivatelia.sql', '0002_vyz_tabulky.sql', '0003_adm_prihlasenie.sql'], $nove);
+        self::assertSame(['0001_adm_pouzivatelia.sql', '0002_vyz_tabulky.sql', '0003_adm_prihlasenie.sql', '0004_adm_obsah.sql'], $nove);
         self::assertSame(
-            ['adm_migracie', 'adm_pouzivatelia', 'adm_prihlasenia', 'adm_tokeny',
+            ['adm_migracie', 'adm_nastavenia', 'adm_obsah', 'adm_pouzivatelia', 'adm_prihlasenia', 'adm_stranky', 'adm_tokeny',
                 'vyz_limity', 'vyz_sportovci', 'vyz_vyzva', 'vyz_zaznamy'],
             $this->tabulky()
         );
         foreach ($this->tabulky() as $t) {
             self::assertSame(['InnoDB', 'utf8mb4_unicode_ci'], $this->engineACollation($t), $t);
         }
-        self::assertSame(3, (int) $this->db->query('SELECT COUNT(*) FROM adm_migracie')->fetchColumn());
+        self::assertSame(4, (int) $this->db->query('SELECT COUNT(*) FROM adm_migracie')->fetchColumn());
         self::assertSame(1, (int) $this->db->query('SELECT COUNT(*) FROM vyz_vyzva')->fetchColumn());
     }
 
