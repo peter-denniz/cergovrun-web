@@ -186,7 +186,7 @@ final class Nastavenia
             if ($sk === '') {
                 $chyby[] = "Položka {$n}: slovenský názov je povinný.";
             }
-            $polozka = Vzhlad::polozka($typ, $stranka, $url, $kotva, $sk, $en);
+            $polozka = Vzhlad::polozka($typ, $stranka, $url, $kotva, $sk, $en, $pole('zvyraznit') === '1');
             if ($polozka !== null) {
                 $polozky[] = $polozka;
             }

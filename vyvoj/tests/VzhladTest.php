@@ -466,6 +466,96 @@ final class VzhladTest extends DbTestCase
         self::assertSame(['Tax 2 %', 'Shop'], $this->menu((string) $this->webSubor(self::HREBEN, 'en/index.html')));
     }
 
+    public function testZvyrazneniePolozkyJeVDatachLenKedyJeZapnuteAVypisujeTriedu(): void
+    {
+        // formulár: len „1“ zapne; položky bez zaškrtnutia ostanú v starom tvare
+        [$polozky, $chyby] = Nastavenia::overMenu([
+            ['typ' => 'kotva', 'stranka' => 'klub', 'kotva' => 'klub-dane', 'sk' => '2 %', 'zvyraznit' => '1'],
+            ['typ' => 'stranka', 'stranka' => 'novinky', 'sk' => 'Novinky', 'zvyraznit' => '0'],
+            ['typ' => 'odkaz', 'url' => '/x/', 'sk' => 'Vlastný <b>', 'zvyraznit' => '1'],
+            ['typ' => 'stranka', 'stranka' => 'galeria', 'sk' => 'Galéria', 'zvyraznit' => '1'],
+        ]);
+        self::assertSame([], $chyby);
+        self::assertSame(['typ', 'stranka', 'kotva', 'sk', 'en', 'zvyraznit'], array_keys($polozky[0]));
+        self::assertSame(['stranka', 'sk', 'en'], array_keys($polozky[1]));
+        self::assertTrue($polozky[2]['zvyraznit']);
+        self::assertTrue($polozky[3]['zvyraznit']);
+        // uložené dáta: len presné true; iné hodnoty sa zahodia
+        $z = Vzhlad::menuZDat([
+            ['stranka' => 'klub', 'sk' => 'K', 'en' => '', 'zvyraznit' => true],
+            ['stranka' => 'novinky', 'sk' => 'N', 'en' => '', 'zvyraznit' => 'ano'],
+            ['stranka' => 'galeria', 'sk' => 'G', 'en' => '', 'zvyraznit' => false],
+        ]);
+        self::assertSame(['stranka', 'sk', 'en', 'zvyraznit'], array_keys($z[0]));
+        self::assertSame(['stranka', 'sk', 'en'], array_keys($z[1]));
+        self::assertSame(['stranka', 'sk', 'en'], array_keys($z[2]));
+
+        $weby = ['klub' => ['adresa' => 'https://cergovrun.sk/']];
+        $html = "<header><nav aria-label=\"Hlavné menu\" id=\"menu\">\n   <a href=\"x\">Stare</a>\n  </nav></header>";
+        $sk = Vzhlad::nav($html, $polozky, 'sk', $weby, '');
+        self::assertStringContainsString('<a class="zvyraznene" href="https://cergovrun.sk/klub/#klub-dane">2 %</a>', $sk);
+        self::assertStringContainsString('<a href="https://cergovrun.sk/novinky/">Novinky</a>', $sk);
+        self::assertStringContainsString('<a class="zvyraznene" href="/x/">Vlastný &lt;b&gt;</a>', $sk, 'názov sa escapuje');
+        self::assertStringContainsString('<a class="zvyraznene" href="https://cergovrun.sk/galeria/">Galéria</a>', $sk);
+        $en = Vzhlad::nav($html, $polozky, 'en', $weby, '');
+        self::assertStringContainsString('<a class="zvyraznene" href="https://cergovrun.sk/klub/#klub-dane">2 %</a>', $en);
+    }
+
+    public function testPredvolenyMenuObsahujeZvyraznene2PercentaAkoRamHtml(): void
+    {
+        $predvolene = Vzhlad::predvoleneMenu();
+        $posledna = $predvolene[count($predvolene) - 1];
+        self::assertSame('2 %', $posledna['sk']);
+        self::assertTrue($posledna['zvyraznit']);
+        $ram = (string) file_get_contents(dirname(__DIR__, 2) . '/spolocne/ram.html');
+        self::assertStringContainsString('<a class="zvyraznene" href="{{odkaz klub klub/#klub-dane}}">2 %</a>', $ram);
+        // rovnaký tvar (trieda pred href) vyrobí generátor z predvoleného menu; bajtovú zhodu celej stránky stráži zlatý test
+        $html = Vzhlad::nav('<nav aria-label="Hlavné menu" id="menu"></nav>', [$posledna], 'sk', ['klub' => ['adresa' => '/']], '');
+        self::assertStringContainsString('<a class="zvyraznene" href="/klub/#klub-dane">2 %</a>', $html);
+    }
+
+    public function testUlozenieZvyrazneniaAJehoZachovaniePriPresunuAPreVsetkyWeby(): void
+    {
+        $this->prihlas();
+        $o = $this->ulozMenu('hreben', [
+            ['typ' => 'stranka', 'stranka' => 'novinky', 'sk' => 'Správy', 'en' => 'News'],
+            ['typ' => 'kotva', 'stranka' => 'klub', 'kotva' => 'klub-dane', 'sk' => '2 %', 'en' => 'Tax 2 %', 'zvyraznit' => '1'],
+        ]);
+        self::assertSame(303, $o->status, $o->telo);
+        $ulozene = json_decode((string) $this->db->query("SELECT hodnota FROM adm_nastavenia WHERE kluc = 'vzhlad.menu.hreben'")->fetchColumn(), true);
+        self::assertSame(['stranka', 'sk', 'en'], array_keys($ulozene[0]));
+        self::assertTrue($ulozene[1]['zvyraznit']);
+        self::assertStringContainsString('<a class="zvyraznene" href="https://cergovrun.sk/klub/#klub-dane">2 %</a>', (string) $this->webSubor(self::HREBEN, 'index.html'));
+        self::assertStringContainsString('<a class="zvyraznene" href="https://cergovrun.sk/klub/#klub-dane">Tax 2 %</a>', (string) $this->webSubor(self::HREBEN, 'en/index.html'));
+        self::assertStringNotContainsString('<a class="zvyraznene" href="https://cergovrun.sk/novinky/">', (string) $this->webSubor(self::HREBEN, 'index.html'));
+
+        // formulár po uložení ukáže zaškrtnutie len pri zvýraznenej položke
+        $f = $this->get('vzhlad', ['web' => 'hreben']);
+        self::assertSame(1, preg_match_all('~name="polozka\[\d+\]\[zvyraznit\]" value="1" checked~', $f->telo));
+        self::assertSame(2, preg_match_all('~name="polozka\[\d+\]\[zvyraznit\]" value="1"~', $f->telo));
+
+        // presun ↓ zachová zaškrtnutie pri položke (formulár sa len vykreslí znova)
+        $o = $this->post('vzhlad_menu', ['web' => 'hreben', 'akcia' => 'hore:1', 'polozka' => [
+            ['typ' => 'stranka', 'stranka' => 'novinky', 'sk' => 'Správy', 'en' => 'News'],
+            ['typ' => 'kotva', 'stranka' => 'klub', 'kotva' => 'klub-dane', 'sk' => '2 %', 'en' => 'Tax 2 %', 'zvyraznit' => '1'],
+        ]]);
+        self::assertMatchesRegularExpression('~name="polozka\[0\]\[zvyraznit\]" value="1" checked~', $o->telo);
+
+        // „na všetkých weboch“ prenesie zvýraznenie na všetky tri weby
+        $o = $this->post('vzhlad_menu', ['web' => 'klub', 'akcia' => 'uloz', 'vsetky' => '1', 'polozka' => [
+            ['typ' => 'kotva', 'stranka' => 'klub', 'kotva' => 'klub-dane', 'sk' => '2 %', 'zvyraznit' => '1'],
+            ['typ' => 'stranka', 'stranka' => 'novinky', 'sk' => 'Novinky'],
+        ]]);
+        self::assertSame(303, $o->status, $o->telo);
+        foreach ([self::KLUB, self::HREBEN] as $w) {
+            self::assertStringContainsString('<a class="zvyraznene" href="https://cergovrun.sk/klub/#klub-dane">2 %</a>', (string) $this->webSubor($w, 'index.html'), $w);
+        }
+        // odškrtnutie zvýraznenie odstráni
+        $o = $this->ulozMenu('klub', [['typ' => 'kotva', 'stranka' => 'klub', 'kotva' => 'klub-dane', 'sk' => '2 %']]);
+        self::assertSame(303, $o->status, $o->telo);
+        self::assertStringNotContainsString('zvyraznene', (string) $this->webSubor(self::KLUB, 'index.html'));
+    }
+
     public function testNeplatnyOdkazAKotvaSaNeulozia(): void
     {
         $this->prihlas();

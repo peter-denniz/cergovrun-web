@@ -86,6 +86,7 @@ final class SablonaVzhladu
                 . '" maxlength="' . Vzhlad::MAX_URL . '" placeholder="https://… alebo /cesta/"></label>'
                 . '<label>Názov (SK) <input type="text" name="polozka[' . $i . '][sk]" value="' . $e($r['sk']) . '" maxlength="' . Vzhlad::MAX_NAZOV . '"></label>'
                 . '<label class="en">Názov (EN) <input type="text" name="polozka[' . $i . '][en]" value="' . $e($r['en']) . '" maxlength="' . Vzhlad::MAX_NAZOV . '"></label>'
+                . '<label class="zvyrazni"><input type="checkbox" name="polozka[' . $i . '][zvyraznit]" value="1"' . (!empty($r['zvyraznit']) ? ' checked' : '') . '> Zvýrazniť</label>'
                 . '<span class="nastroje">'
                 . '<button type="submit" name="akcia" value="hore:' . $i . '"' . ($i === 0 ? ' disabled' : '') . ' aria-label="Posunúť položku ' . ($i + 1) . ' vyššie">↑</button>'
                 . '<button type="submit" name="akcia" value="dole:' . $i . '"' . ($i === $posledny ? ' disabled' : '') . ' aria-label="Posunúť položku ' . ($i + 1) . ' nižšie">↓</button>'

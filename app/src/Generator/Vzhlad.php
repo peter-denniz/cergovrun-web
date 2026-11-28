@@ -63,18 +63,21 @@ final class Vzhlad
      * aby sa uložené dáta a export nezmenili); odkaz a kotva majú navyše typ a url / kotva. null = neplatná kombinácia.
      * @return array<string, string>|null
      */
-    public static function polozka(string $typ, string $stranka, string $url, string $kotva, string $sk, string $en): ?array
+    public static function polozka(string $typ, string $stranka, string $url, string $kotva, string $sk, string $en, bool $zvyraznit = false): ?array
     {
+        $p = null;
         if ($typ === 'stranka' && isset(self::STRANKY[$stranka])) {
-            return ['stranka' => $stranka, 'sk' => $sk !== '' ? $sk : self::STRANKY[$stranka][2], 'en' => $en];
+            $p = ['stranka' => $stranka, 'sk' => $sk !== '' ? $sk : self::STRANKY[$stranka][2], 'en' => $en];
+        } elseif ($typ === 'kotva' && isset(self::STRANKY[$stranka]) && self::jeKotva($kotva)) {
+            $p = ['typ' => 'kotva', 'stranka' => $stranka, 'kotva' => $kotva, 'sk' => $sk !== '' ? $sk : self::STRANKY[$stranka][2], 'en' => $en];
+        } elseif ($typ === 'odkaz' && $sk !== '' && self::jeAdresaMenu($url)) {
+            $p = ['typ' => 'odkaz', 'stranka' => '', 'url' => $url, 'sk' => $sk, 'en' => $en];
         }
-        if ($typ === 'kotva' && isset(self::STRANKY[$stranka]) && self::jeKotva($kotva)) {
-            return ['typ' => 'kotva', 'stranka' => $stranka, 'kotva' => $kotva, 'sk' => $sk !== '' ? $sk : self::STRANKY[$stranka][2], 'en' => $en];
+        // zvýraznenie (trieda `zvyraznene`) je v dátach len keď je zapnuté: položky bez neho ostanú v starom tvare
+        if ($p !== null && $zvyraznit) {
+            $p['zvyraznit'] = true;
         }
-        if ($typ === 'odkaz' && $sk !== '' && self::jeAdresaMenu($url)) {
-            return ['typ' => 'odkaz', 'stranka' => '', 'url' => $url, 'sk' => $sk, 'en' => $en];
-        }
-        return null;
+        return $p;
     }
 
     /** Spoločný kľúč položky (na spárovanie anglických názvov medzi webmi). @param array<string, string> $p */
@@ -137,7 +140,7 @@ final class Vzhlad
                 continue;
             }
             $typ = is_string($p['typ'] ?? null) ? $p['typ'] : 'stranka';
-            $polozka = self::polozka($typ, $r($p['stranka'] ?? null), $r($p['url'] ?? null), $r($p['kotva'] ?? null), $r($p['sk'] ?? null), $r($p['en'] ?? null));
+            $polozka = self::polozka($typ, $r($p['stranka'] ?? null), $r($p['url'] ?? null), $r($p['kotva'] ?? null), $r($p['sk'] ?? null), $r($p['en'] ?? null), ($p['zvyraznit'] ?? null) === true);
             if ($polozka !== null) {
                 $von[] = $polozka;
             }
@@ -425,7 +428,7 @@ final class Vzhlad
     public static function predvoleneMenu(): array
     {
         $menu = array_map(static fn (string $k): array => ['stranka' => $k, 'sk' => self::STRANKY[$k][2], 'en' => ''], self::PREDVOLENE_MENU);
-        $menu[] = ['typ' => 'kotva', 'stranka' => 'klub', 'kotva' => 'klub-dane', 'sk' => '2 %', 'en' => ''];
+        $menu[] = ['typ' => 'kotva', 'stranka' => 'klub', 'kotva' => 'klub-dane', 'sk' => '2 %', 'en' => '', 'zvyraznit' => true];
         return $menu;
     }
 
@@ -449,7 +452,7 @@ final class Vzhlad
                         // anglický základ má len stránka webu; odkaz a kotva bez EN názvu použijú slovenský
                         $anglicky = $jeStranka ? self::STRANKY[$p['stranka']][3] : $p['sk'];
                         $nazov = $en ? ($p['en'] !== '' ? $p['en'] : $anglicky) : ($p['sk'] !== '' ? $p['sk'] : $sk);
-                        $a .= '<a href="' . Py::escape(self::adresa($p, $weby)) . '">' . Py::escape($nazov) . '</a>';
+                        $a .= '<a ' . (($p['zvyraznit'] ?? false) === true ? 'class="zvyraznene" ' : '') . 'href="' . Py::escape(self::adresa($p, $weby)) . '">' . Py::escape($nazov) . '</a>';
                     }
                     $vnutro = "\n   " . $a . "\n  ";
                 }

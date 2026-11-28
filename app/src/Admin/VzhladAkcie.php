@@ -128,7 +128,7 @@ final class VzhladAkcie
         }
         if ($akcia === 'pridat') {
             if (count($riadky) < Vzhlad::MAX_POLOZIEK) {
-                $riadky[] = ['typ' => 'stranka', 'stranka' => '', 'url' => '', 'kotva' => '', 'sk' => '', 'en' => ''];
+                $riadky[] = ['typ' => 'stranka', 'stranka' => '', 'url' => '', 'kotva' => '', 'sk' => '', 'en' => '', 'zvyraznit' => ''];
             }
             return $this->zobraz($ja, $web, $riadky);
         }
@@ -330,7 +330,7 @@ final class VzhladAkcie
             $r = is_array($r) ? $r : [];
             $t = static fn (string $k): string => is_string($r[$k] ?? null) ? $r[$k] : '';
             $von[] = ['typ' => in_array($t('typ'), Vzhlad::TYPY, true) ? $t('typ') : 'stranka', 'stranka' => $t('stranka'),
-                'url' => $t('url'), 'kotva' => $t('kotva'), 'sk' => $t('sk'), 'en' => $t('en')];
+                'url' => $t('url'), 'kotva' => $t('kotva'), 'sk' => $t('sk'), 'en' => $t('en'), 'zvyraznit' => $t('zvyraznit') === '1' ? '1' : ''];
         }
         return $von;
     }
