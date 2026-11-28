@@ -84,7 +84,14 @@ final class PretekyAkcie
         }
         $slug = $hodnoty['slug'] !== '' ? $hodnoty['slug'] : NovyPretek::slugZNazvu($nazov);
         $generator = new Generator($this->zdroj);
-        $chyba = NovyPretek::chybaSlugu($slug, $generator->stranky(), $generator->weby(), $this->preteky->slugy());
+        $weby = $generator->weby();
+        if (is_file($this->zdroj . '/weby.netlify.json')) {
+            // adresy ukážky na Netlify (preteky v podpriečinkoch tej istej domény) sú tiež obsadené
+            foreach ($generator->weby($this->zdroj . '/weby.netlify.json') as $k => $w) {
+                $weby['netlify-' . $k] = $w;
+            }
+        }
+        $chyba = NovyPretek::chybaSlugu($slug, $generator->stranky(), $weby, $this->preteky->slugy());
         if ($chyba !== null && !isset($chyby['nazov'])) {
             $chyby['slug'] = $chyba;
         }

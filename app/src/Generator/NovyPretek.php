@@ -123,6 +123,11 @@ final class NovyPretek
         foreach ([...array_keys($stranky), ...array_keys($weby)] as $k) {
             $von[] = (string) $k;
         }
+        // prvé časti ciest v adresách webov (Netlify: /beh-hrebenom-cergova/ na tej istej doméne ako klub)
+        foreach ($weby as $w) {
+            $cesta = is_array($w) && is_string($w['adresa'] ?? null) ? (string) parse_url($w['adresa'], PHP_URL_PATH) : '';
+            $von[] = explode('/', trim($cesta, '/'))[0];
+        }
         $klub = is_array($stranky['klub'] ?? null) ? $stranky['klub'] : [];
         foreach ($klub['stranky'] ?? [] as $s) {
             $prva = explode('/', (string) ($s['vystup'] ?? ''))[0];

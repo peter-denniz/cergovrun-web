@@ -18,6 +18,7 @@ use Cergovrun\Admin\Tokeny;
 use Cergovrun\Generator\Generator;
 use Cergovrun\Generator\NovyPretek;
 use Cergovrun\Generator\Subory;
+use Cergovrun\Obsah\Historia;
 use Cergovrun\Obsah\Import;
 use Cergovrun\Obsah\Nastavenia;
 use Cergovrun\Obsah\Pretek;
@@ -172,7 +173,7 @@ final class NovyPretekTest extends DbTestCase
     public function testChybySluguARoly(): void
     {
         $this->prihlas();
-        foreach (['novinky', '../klub', 'hreben', 'admin', 'a', 'Jarny'] as $slug) {
+        foreach (['novinky', '../klub', 'hreben', 'admin', 'a', 'Jarny', 'beh-hrebenom-cergova', 'cergovsky-umirak'] as $slug) {
             $o = $this->post('pretek_vytvor', ['nazov' => 'Test', 'slug' => $slug, 'zdroj' => 'prazdny', 'trasa' => '']);
             self::assertSame(422, $o->status, $slug);
             self::assertStringContainsString('chyba-pola', $o->telo);
@@ -211,6 +212,39 @@ final class NovyPretekTest extends DbTestCase
         $h = $q->fetchAll();
         self::assertSame(['vytvorenie', 'zverejnenie', 'zmazanie'], array_column($h, 'akcia'));
         self::assertStringContainsString('zimny-beh', (string) end($h)['pred'], 'stav pred zmazaním je v histórii');
+    }
+
+    public function testNahladKonceptuVPodpriecinkuKlubu(): void
+    {
+        $this->prihlas();
+        self::assertSame(303, $this->post('pretek_vytvor', ['nazov' => 'Letný beh', 'slug' => 'letny-beh', 'zdroj' => 'prazdny', 'trasa' => 'umirak'])->status);
+        $r = $this->riadok('letny-beh');
+        $m = Pretek::doFormulara(json_decode((string) $r['data'], true), null);
+        $o = $this->post('pretek_uloz', self::postZModelu($m, 'nahlad', (int) $r['id'], (int) $r['verzia']));
+        self::assertSame(303, $o->status);
+        self::assertSame(1, preg_match('/nahlad=([0-9a-f]{32})/', (string) ($o->hlavicky['Location'] ?? ''), $p), 'presmerovanie s id náhľadu');
+        $subor = $this->tmp . '/nahlad/' . $p[1] . '/cergovrun.sk/letny-beh/index.html';
+        self::assertFileExists($subor);
+        self::assertStringContainsString('content="' . self::URL . 'index.php/nahlad/' . $p[1] . '/cergovrun.sk/letny-beh/"', (string) file_get_contents($subor));
+        $e = $this->get('pretek', ['id' => (string) $r['id'], 'nahlad' => $p[1]])->telo;
+        self::assertStringContainsString('index.php/nahlad/' . $p[1] . '/cergovrun.sk/letny-beh/', $e);
+        self::assertSame('koncept', $this->riadok('letny-beh')['stav'], 'náhľad nič nezverejní');
+    }
+
+    public function testZmazanyPretekSaVratiZHistorie(): void
+    {
+        $this->prihlas('hlavny@example.sk');
+        self::assertSame(303, $this->post('pretek_vytvor', ['nazov' => 'Jesenný beh', 'slug' => 'jesenny-beh', 'zdroj' => 'prazdny', 'trasa' => ''])->status);
+        $r = $this->riadok('jesenny-beh');
+        $this->zverejnenie()->zverejni(fn () => (new Preteky($this->db, $this->hodiny()))->oznacZverejnene((int) $r['id'], 1));
+        self::assertSame(303, $this->post('pretek_zmazat', ['id' => (string) $r['id'], 'potvrdit' => '1'])->status);
+        $web = $this->tmp . '/web/cergovrun.sk/jesenny-beh/index.html';
+        self::assertFileDoesNotExist($web);
+        $hid = (int) $this->db->query("SELECT MAX(id) FROM adm_historia WHERE akcia = 'zmazanie' AND polozka_id = " . (int) $r['id'])->fetchColumn();
+        // to isté, čo tlačidlo Vrátiť v Histórii (HistoriaAkcie): zverejnený stav pred zmazaním sa vráti v transakcii zverejnenia
+        $this->zverejnenie()->zverejni(fn () => (new Historia($this->db, $this->hodiny()))->vrat($hid, 0, 1));
+        self::assertSame('zverejnene', $this->riadok('jesenny-beh')['stav']);
+        self::assertFileExists($web);
     }
 
     public function testPretekySVlastnymWebomSaNeskryvajuANemazu(): void

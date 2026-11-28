@@ -188,6 +188,23 @@ final class GeneratorTest extends DbTestCase
         self::assertStringContainsString('<a class="lang" href="en/"', (string) file_get_contents("{$ciel}/cergovrun.sk/jarny-beh/index.html"));
     }
 
+    public function testNovyPretekMenuASekcie(): void
+    {
+        $zdroj = $this->zdrojSPretekom('jarny-beh');
+        file_put_contents("{$zdroj}/data/nastavenia.json", json_encode([
+            'menu' => ['jarny-beh' => [['stranka' => 'novinky', 'sk' => 'Správy z behu', 'en' => '']]],
+            'sekcie' => ['jarny-beh' => [['id' => 'partneri', 'zobraz' => false], ['id' => 'trat', 'zobraz' => true]]],
+        ], JSON_UNESCAPED_UNICODE));
+        $ciel = $this->novyPriecinok();
+        (new Generator($zdroj))->zostav($ciel);
+        $html = (string) file_get_contents("{$ciel}/cergovrun.sk/jarny-beh/index.html");
+        self::assertStringContainsString('>Správy z behu</a>', $html);
+        self::assertMatchesRegularExpression('/<section class="band wrap" id="partneri" hidden/', $html);
+        $hreben = (string) file_get_contents("{$ciel}/behhrebenomcergova.cergovrun.sk/index.html");
+        self::assertStringNotContainsString('Správy z behu', $hreben, 'menu nového preteku sa týka len jeho webu');
+        self::assertStringNotContainsString('id="partneri" hidden', $hreben);
+    }
+
     public function testNovyPretekNeplatnySlugAleboKolizia(): void
     {
         foreach (['../klub', 'novinky'] as $slug) {
