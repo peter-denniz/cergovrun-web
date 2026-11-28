@@ -66,9 +66,10 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:rgb(24 32 25 / .25);-webkit-backdrop-filter:blur(1px);backdrop-filter:blur(1px);border-bottom:1px solid rgb(54 66 55 / .6)}
 header.top .bar{padding-block:10px}
 .bar{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
-.brand{font:400 26px var(--display);text-decoration:none;text-transform:uppercase;letter-spacing:.08em}
-/* Č z loga (labka vlka) namiesto prvého písmena; farbu a veľkosť berie z písma, spodok sedí na účiarí */
-.brand-c{display:inline-block;height:.93em;width:.63em;margin-right:.08em;vertical-align:baseline;fill:currentColor;stroke:currentColor;overflow:visible}
+.brand{font:600 26px var(--body);text-decoration:none;letter-spacing:.02em;white-space:nowrap}
+.brand .run{color:var(--lime)}
+/* Č z loga (labka vlka) namiesto prvého písmena; farbu a veľkosť berie z písma, spodok oblúka presne na účiarí */
+.brand-c{display:inline-block;height:.917em;width:.63em;margin-right:.03em;vertical-align:baseline;fill:currentColor;stroke:currentColor;overflow:visible}
 nav{display:flex;gap:6px 26px;flex-wrap:wrap;align-items:center}
 nav a{font-size:11px;letter-spacing:.18em;text-transform:uppercase;text-decoration:none;color:var(--mute);padding:10px 0}
 nav a:hover{color:var(--ink)}
