@@ -37,12 +37,12 @@ Testovací účet (heslo sa vypíše len do konzoly, nikam ho nekopírovať do r
 ```
 Otvor `http://127.0.0.1:8080/admin/` (zverejnený web: `http://127.0.0.1:8080/web/`) a vyskúšaj:
 1. **Novinky:** nový článok → Náhľad → Zverejniť; článok je na `web/cergovrun.sk/novinky/`. „Zverejniť web znova“ vygeneruje všetko.
-2. **Fotky, Galéria, Súbory:** nahrať JPEG (zmenší sa, EXIF/GPS preč), poradie v galérii, PDF/GPX na stiahnutie.
-3. **Preteky:** Beh hrebeňom – vyplniť aspoň jeden EN text a Zverejniť → vznikne `…/en/` a na SK stránke prepínač **EN** (bez EN textov
+2. **Fotky, Galéria, Súbory:** nahrať JPEG výberom alebo **pretiahnutím do rámika** (zmenší sa, EXIF/GPS preč), PDF/GPX tiež; poradie v galérii (číslo 1 = prvá fotka, pri zhode vyhrá presunutá) → Zverejniť; všetky fotky sú na samostatnej stránke `web/cergovrun.sk/galeria/` (menu Galéria, na úvode odkaz „Celá galéria“).
+3. **Anglická verzia (len web Behu hrebeňom):** stačí jeden EN text preteku (Preteky › Beh hrebeňom → Zverejniť) alebo EN názov v menu Behu hrebeňom (Vzhľad webu) → vznikne `…/en/` a v hlavičke webu Behu hrebeňom odkaz **EN** (na mobile vedľa ☰). Web klubu EN nemá (bez EN textov
    anglická verzia ani prepínač nie sú, to je zámer).
-4. **Výzvy:** názov a text výzvy, „aktívna“ → Uložiť a zverejniť; nadpis sa zmení v upútavke na úvode a na `vyzvy/`. Rebríček je lokálne
+4. **Výzvy:** názov a text výzvy, „aktívna“ → Uložiť a zverejniť; nadpis aj text sa zmenia v upútavke na úvode a na `vyzvy/` (text pod nadpisom). Rebríček je lokálne
    prázdny (záznamy pribudnú až cez API so Stravou); Skryť/Zmazať pokrývajú testy.
-5. **Vzhľad webu:** menu (pridať, ↑ ↓, odobrať, EN názov), spoločná pätička → uložiť → web; „Vrátiť pôvodné“ vráti šablónu.
+5. **Vzhľad webu:** menu má každý web vlastné (klub, Beh hrebeňom, Umirak); ↑ ↓ menia poradie len vo formulári, na web ide po „Uložiť a zverejniť menu“; zaškrtnutím „na všetkých troch weboch“ sa uloží všade (EN názvy iných webov ostanú). Spoločná pätička → uložiť → web; „Vrátiť pôvodné“ vráti šablónu.
 6. **História, Zálohy:** Vrátiť zmenu článku, Zálohovať teraz, Stiahnuť.
 7. **Používatelia:** pozvať redaktora (odkaz v `vyvoj\posta\posta.txt`), prihlásiť ho – menu bez Používateľov, Pretekov a Vzhľadu.
 

@@ -48,6 +48,9 @@ $vydaj = static function (string $zaklad, string $relativna) use ($typy): bool {
 if ($cesta === '/admin/editor.js' && $vydaj(dirname(__DIR__) . '/admin', 'editor.js')) {
     return true;
 }
+if ($cesta === '/admin/nahravanie.js' && $vydaj(dirname(__DIR__) . '/admin', 'nahravanie.js')) {
+    return true;
+}
 if ($cesta === '/admin/riadky.js' && $vydaj(dirname(__DIR__) . '/admin', 'riadky.js')) {
     return true;
 }

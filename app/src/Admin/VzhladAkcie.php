@@ -122,7 +122,27 @@ final class VzhladAkcie
         if ($chyby !== []) {
             return $this->zobraz($ja, $web, $riadky, $chyby, '', null, [], 422);
         }
-        return $this->uloz($web, fn () => $this->nastavenia->ulozMenu($web, $polozky, (int) $ja['id']), 'Menu je uložené a zverejnené na webe.');
+        if ($p->post('vsetky') === '1') {
+            // Rovnaké menu na všetkých weboch naraz (inak má každý web vlastné menu a zmena na jednom sa inde neprejaví)
+            $weby = array_keys($this->weby());
+            return $this->uloz($web, function () use ($weby, $web, $polozky, $ja): void {
+                foreach ($weby as $w) {
+                    $pre = $polozky;
+                    if ($w !== $web) {
+                        // prázdny anglický názov neprepíše anglický názov, ktorý tá istá stránka už má v menu iného webu
+                        $enDoteraz = array_column($this->nastavenia->menu($w) ?? [], 'en', 'stranka');
+                        foreach ($pre as $i => $p) {
+                            if ($p['en'] === '' && ($enDoteraz[$p['stranka']] ?? '') !== '') {
+                                $pre[$i]['en'] = $enDoteraz[$p['stranka']];
+                            }
+                        }
+                    }
+                    $this->nastavenia->ulozMenu($w, $pre, (int) $ja['id']);
+                }
+            }, 'Menu je uložené a zverejnené na všetkých weboch.');
+        }
+        return $this->uloz($web, fn () => $this->nastavenia->ulozMenu($web, $polozky, (int) $ja['id']),
+            'Menu webu ' . ($this->weby()[$web] ?? $web) . ' je uložené a zverejnené. Ostatné weby majú vlastné menu.');
     }
 
     /** @param array<string, mixed> $ja */

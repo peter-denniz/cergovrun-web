@@ -95,6 +95,7 @@ final class Sablony
             . '.chyba,.chyba-pola{color:#9b1c1c;font-weight:600}.sprava{color:#1f4d2b;font-weight:600}'
             . 'table{border-collapse:collapse;width:100%;background:#fff}td,th{padding:.45rem;border-bottom:1px solid #ddd;text-align:left;vertical-align:top}'
             . 'td form{display:inline}.male{font-size:.85rem;color:#5b665d}'
+            . '.pretiahni{border:2px dashed #9aa79c;border-radius:8px;padding:1rem;background:#fff;display:grid;gap:.4rem;justify-items:start}.pretiahni.nad{background:#e6efe6;border-color:#1f4d2b}'
             . 'pre.json{white-space:pre-wrap;word-break:break-word;background:#f4f6f4;padding:.6rem;max-height:28rem;overflow:auto;font-size:.8rem}'
             . 'dl.udaje{display:grid;grid-template-columns:max-content 1fr;gap:.2rem 1rem}dl.udaje dd{margin:0}'
             . '.listy{display:flex;gap:.8rem;flex-wrap:wrap;align-items:end;margin-bottom:1rem}.hladanie{display:flex;gap:.5rem;align-items:end;flex-wrap:wrap}'

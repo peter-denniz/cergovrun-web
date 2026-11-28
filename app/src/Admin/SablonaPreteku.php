@@ -53,7 +53,9 @@ final class SablonaPreteku
             $znacka .= ' <span class="stav zmeny">neuverejnené zmeny (na webe je staršia verzia)</span>';
         }
         $html .= '<p class="info">Stav: ' . $znacka . ' · web: <code>' . Sablony::e($pretek['kluc']) . '</code>'
-            . ($en ? ' · anglická verzia: prázdne anglické pole zobrazí slovenský text' : '') . '</p>';
+            . ($en ? ' · anglická verzia: prázdne anglické pole zobrazí slovenský text' : '') . '</p>'
+            . ($en ? '<p class="male">Anglickú stránku (adresa <code>en/</code>, odkaz EN v hlavičke webu) zapne už jedno vyplnené anglické pole'
+                . ' po zverejnení preteku, alebo anglický názov v menu tohto webu (Vzhľad webu). Bez anglických textov web EN nemá.</p>' : '');
         if ($chyby !== []) {
             $html .= Sablony::sprava('Pretek sa neuložil, opravte označené polia (' . count($chyby) . ').', true);
         }

@@ -166,11 +166,20 @@ final class Generator
         return is_array($en) ? array_values(array_filter($en, 'is_array')) : [];
     }
 
-    /** Stránka webu $web má anglickú verziu, keď sú v dátach EN texty pre pretek s rovnakým slugom ako kľúč webu. */
-    private function maEn(string $web): bool
+    /**
+     * Stránka webu $web má anglickú verziu, keď je v dátach aspoň jeden anglický text: EN texty preteku s rovnakým
+     * slugom ako kľúč webu alebo anglický názov položky v menu toho webu (Vzhľad webu). Chýbajúce EN texty nahradí
+     * slovenský text (pretek) alebo základný anglický názov (menu). Bez EN textov sa nič nemení (zhoda so zostav.py).
+     */
+    public function maEn(string $web): bool
     {
         foreach ($this->enPreteky() as $e) {
             if (($e['slug'] ?? null) === $web) {
+                return true;
+            }
+        }
+        foreach (Vzhlad::menuZDat($this->nastavenia()['menu'][$web] ?? null) ?? [] as $p) {
+            if (trim($p['en']) !== '') {
                 return true;
             }
         }

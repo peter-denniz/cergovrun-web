@@ -354,6 +354,31 @@ final class MediaTest extends DbTestCase
         }
     }
 
+    public function testGaleriaPrepisanieCislaPoradiaPresunieFotkuHoreAjDole(): void
+    {
+        $this->prihlas();
+        $g = new Galeria($this->db, $this->hodiny());
+        $album = $g->najdi();
+        self::assertNotNull($album);
+        $povodne = array_column($album['data']['fotky'], 'subor');
+        $uloz = function (array $album, int $index, string $cislo) use ($g): array {
+            $fotky = [];
+            foreach ($album['data']['fotky'] as $i => $f) {
+                $fotky[$i] = $f + ['poradie' => (string) ($i + 1)];
+            }
+            $fotky[$index]['poradie'] = $cislo;
+            $o = $this->post('galeria_uloz', ['verzia' => (string) $album['verzia'], 'krok' => 'ulozit', 'fotky' => $fotky]);
+            self::assertSame(303, $o->status, $o->telo);
+            return $g->najdi();
+        };
+        // tretia fotka prepísaná na 1 = prvá (predtým ostala tretia, lebo pri zhode vyhralo pôvodné poradie)
+        $album = $uloz($album, 2, '1');
+        self::assertSame([$povodne[2], $povodne[0], $povodne[1], ...array_slice($povodne, 3)], array_column($album['data']['fotky'], 'subor'));
+        // prvá fotka prepísaná na 3 = tretia
+        $album = $uloz($album, 0, '3');
+        self::assertSame([$povodne[0], $povodne[1], $povodne[2], ...array_slice($povodne, 3)], array_column($album['data']['fotky'], 'subor'));
+    }
+
     public function testGaleriaPridanieFotkyAZverejnenie(): void
     {
         $this->prihlas();
@@ -415,7 +440,7 @@ final class MediaTest extends DbTestCase
         $o = $this->post('galeria_uloz', ['verzia' => (string) $album['verzia'], 'krok' => 'nahlad', 'fotky' => $album['data']['fotky'],
             'pridat' => Kniznica::webCesta($m)]);
         self::assertSame(1, preg_match('/nahlad=([0-9a-f]{32})/', $o->hlavicky['Location'], $x), $o->hlavicky['Location']);
-        self::assertStringContainsString('index.php/nahlad/' . $x[1] . '/cergovrun.sk/#galeria', $this->get('galeria', ['nahlad' => $x[1]])->telo);
+        self::assertStringContainsString('index.php/nahlad/' . $x[1] . '/cergovrun.sk/galeria/', $this->get('galeria', ['nahlad' => $x[1]])->telo);
         $s = $this->get('nahlad_subor', ['p' => $x[1] . '/cergovrun.sk/' . Kniznica::webCesta($m)]);
         self::assertSame(200, $s->status);
         self::assertSame('image/jpeg', $s->hlavicky['Content-Type']);

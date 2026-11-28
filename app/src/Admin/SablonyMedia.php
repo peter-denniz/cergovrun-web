@@ -19,7 +19,7 @@ final class SablonyMedia
         $max = intdiv((new Spracovanie())->maxBajtovFotky, 1024 * 1024);
         $html = '<form class="editor" method="post" enctype="multipart/form-data" action="' . $c . '?a=fotky_nahrat">' . Sablony::csrf($csrf)
             . '<div class="pole"><label for="f-fotky">Nahrať fotky (JPEG, PNG alebo WebP, najviac ' . $max . ' MB, naraz najviac '
-            . MediaAkcie::MAX_NARAZ . ')</label><input id="f-fotky" type="file" name="fotky[]" accept="image/jpeg,image/png,image/webp" multiple required></div>'
+            . MediaAkcie::MAX_NARAZ . ')</label><input id="f-fotky" data-pretiahnut type="file" name="fotky[]" accept="image/jpeg,image/png,image/webp" multiple required></div>'
             . '<div class="pole"><label for="f-popis">Popis fotky (pre nevidiacich; pri viacerých fotkách sa dá každej upraviť neskôr)</label>'
             . '<input id="f-popis" type="text" name="popis" maxlength="200"></div>'
             . '<p class="male">Server fotku zmenší na šírky ' . implode(', ', Spracovanie::SIRKY) . ' px, otočí podľa fotoaparátu a odstráni'
@@ -110,7 +110,7 @@ final class SablonyMedia
         $html = '<form class="editor" method="post" enctype="multipart/form-data" action="' . $c . '?a=subor_nahrat">' . Sablony::csrf($csrf)
             . '<div class="pole"><label for="f-nazov">Názov pre návštevníkov</label><input id="f-nazov" type="text" name="nazov" maxlength="120" required placeholder="Propozície 2026"></div>'
             . '<div class="pole"><label for="f-subor">Súbor PDF alebo GPX (najviac ' . $max . ' MB)</label>'
-            . '<input id="f-subor" type="file" name="subor" accept=".pdf,.gpx,application/pdf,application/gpx+xml" required></div>'
+            . '<input id="f-subor" data-pretiahnut type="file" name="subor" accept=".pdf,.gpx,application/pdf,application/gpx+xml" required></div>'
             . '<div class="tlacidla"><button class="hlavne" type="submit">Nahrať</button></div></form>';
         if ($subory === []) {
             return $html . '<p>Zatiaľ nie sú nahraté žiadne súbory.</p>';

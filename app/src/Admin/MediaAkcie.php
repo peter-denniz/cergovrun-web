@@ -185,13 +185,23 @@ final class MediaAkcie
         $krok = in_array($p->post('krok'), ['ulozit', 'nahlad', 'zverejnit'], true) ? $p->post('krok') : 'ulozit';
         $riadky = is_array($p->post['fotky'] ?? null) ? $p->post['fotky'] : [];
         $fotky = [];
+        $pozicia = 0;
         foreach (array_slice($riadky, 0, 500, true) as $i => $r) {
-            if (!is_array($r) || ($r['odobrat'] ?? '') === '1') {
+            if (!is_array($r)) {
                 continue;
             }
-            $fotky[] = ['r' => $r, 'poradie' => is_numeric($r['poradie'] ?? null) ? (float) $r['poradie'] : (float) $i, 'i' => count($fotky)];
+            $pozicia++; // číslo, ktoré mal riadok vo formulári (1, 2, …)
+            if (($r['odobrat'] ?? '') === '1') {
+                continue;
+            }
+            $poradie = is_numeric($r['poradie'] ?? null) ? (float) $r['poradie'] : (float) $pozicia;
+            // Pri rovnakom čísle vyhrá presunutá fotka: posunutá vyššie ide pred pôvodnú, posunutá nižšie za ňu
+            // (fotka 3 prepísaná na 1 je prvá, fotka 1 prepísaná na 3 je tretia).
+            $smer = $poradie < $pozicia ? 0 : ($poradie > $pozicia ? 2 : 1);
+            $fotky[] = ['r' => $r, 'poradie' => $poradie, 'smer' => $smer, 'i' => count($fotky)];
         }
-        usort($fotky, static fn (array $a, array $b): int => [$a['poradie'], $a['i']] <=> [$b['poradie'], $b['i']]);
+        usort($fotky, static fn (array $a, array $b): int
+            => [$a['poradie'], $a['smer'], $a['i']] <=> [$b['poradie'], $b['smer'], $b['i']]);
         $fotky = array_map(static fn (array $f): array => $f['r'], $fotky);
         $povolene = $this->fotkyPreGaleriu();
         $pridat = $p->post('pridat');
@@ -352,13 +362,13 @@ final class MediaAkcie
         if (!preg_match('/^[0-9a-f]{32}$/D', $pid) || !$this->relacia->smieNahlad($pid)) {
             return null;
         }
-        return $this->adresaNahladu . $pid . '/' . $this->zverejnenie->priecinokWebu('klub') . '/#galeria';
+        return $this->adresaNahladu . $pid . '/' . $this->zverejnenie->priecinokWebu('klub') . '/galeria/';
     }
 
     /** @param array<string, mixed> $ja */
     private function stranka(string $titul, string $obsah, array $ja, string $sekcia, int $status = 200): Odpoved
     {
-        return new Odpoved($status, Sablony::stranka($titul, $obsah, $this->cesta, $this->relacia->csrfToken(), $ja, $sekcia));
+        return new Odpoved($status, Sablony::stranka($titul, $obsah, $this->cesta, $this->relacia->csrfToken(), $ja, $sekcia, ['nahravanie.js']));
     }
 
     private static function log(Throwable $e): void

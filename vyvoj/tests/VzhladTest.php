@@ -257,11 +257,12 @@ final class VzhladTest extends DbTestCase
 
         $en = Vzhlad::nav($html, $polozky, 'en', $weby, 'sk');
         self::assertStringContainsString('aria-label="Main menu"', $en);
-        self::assertStringContainsString('>News &quot;x&quot;</a><a href="https://h.cergovrun.sk/">Ridge Run of Čergov</a><a class="lang" href="./" hreflang="sk"', $en, 'prázdny EN názov = základný anglický');
+        self::assertStringContainsString('>News &quot;x&quot;</a><a href="https://h.cergovrun.sk/">Ridge Run of Čergov</a>
+  </nav><a class="lang" href="./" hreflang="sk"', $en, 'prázdny EN názov = základný anglický; prepínač za menu');
 
         // bez položiek ostane menu zo šablóny, len pribudne prepínač
         $len = Vzhlad::nav($html, null, 'sk', $weby, 'en');
-        self::assertStringContainsString('<a href="x">Stare</a><a class="lang" href="en/" hreflang="en"', $len);
+        self::assertStringContainsString("<a href=\"x\">Stare</a>\n  </nav><a class=\"lang\" href=\"en/\" hreflang=\"en\"", $len);
         self::assertStringContainsString("</a>\n  </nav>", $len, 'pôvodné odsadenie ostalo');
         // stránka bez menu (napr. neznáma šablóna) sa nezmení
         self::assertSame('<p>x</p>', Vzhlad::nav('<p>x</p>', $polozky, 'sk', $weby, 'en'));
@@ -324,7 +325,7 @@ final class VzhladTest extends DbTestCase
 
         $o = $this->ulozMenu('klub', self::riadky(['novinky', 'Správy', 'News'], ['preteky', 'Preteky'], ['hreben', 'Beh hrebeňom'], ['klub', 'Klub']));
         self::assertSame(303, $o->status, $o->telo);
-        self::assertSame('Menu je uložené a zverejnené na webe.', $this->sprava());
+        self::assertSame('Menu webu Klub (cergovrun.sk) je uložené a zverejnené. Ostatné weby majú vlastné menu.', $this->sprava());
         foreach (['index.html', 'novinky/index.html', 'klub/index.html', '404.html'] as $strana) {
             self::assertSame(['Správy', 'Preteky', 'Beh hrebeňom', 'Klub'], $this->menu((string) $this->webSubor(self::KLUB, $strana)), $strana);
         }
@@ -340,6 +341,18 @@ final class VzhladTest extends DbTestCase
         self::assertSame(['Správy', 'Preteky', 'Beh hrebeňom', 'Klub'], $this->menu((string) $this->webSubor(self::KLUB, 'index.html')));
     }
 
+    public function testMenuNaVsetkychWebochNaraz(): void
+    {
+        $this->prihlas();
+        $o = $this->post('vzhlad_menu', ['web' => 'klub', 'akcia' => 'uloz', 'vsetky' => '1',
+            'polozka' => self::riadky(['galeria', 'Galéria'], ['preteky', 'Preteky'])]);
+        self::assertSame(303, $o->status, $o->telo);
+        self::assertSame('Menu je uložené a zverejnené na všetkých weboch.', $this->sprava());
+        self::assertSame(3, $this->nastaveniaVDb());
+        foreach ([self::KLUB, self::HREBEN] as $w) {
+            self::assertSame(['Galéria', 'Preteky'], $this->menu((string) $this->webSubor($w, 'index.html')), $w);
+        }
+    }
     public function testPoradieSaMeniTlacidlamiBezUlozeniaAUlozeniePouzijePoslanePoradie(): void
     {
         $this->prihlas();
@@ -482,11 +495,12 @@ final class VzhladTest extends DbTestCase
         $en = (string) $this->webSubor(self::HREBEN, 'en/index.html');
         self::assertStringContainsString('<a class="lang" href="en/" hreflang="en" lang="en" aria-label="English version">EN</a>', $sk);
         self::assertStringContainsString('aria-label="Hlavné menu"', $sk);
-        self::assertSame(['Preteky', 'Novinky', 'Výzvy', 'Galéria', 'O klube', 'EN'], $this->menu($sk));
+        self::assertSame(['Preteky', 'Novinky', 'Výzvy', 'Galéria', 'O klube'], $this->menu($sk));
+        self::assertStringContainsString('</nav><a class="lang" href="en/"', $sk, 'prepínač je za menu (viditeľný aj na mobile)');
         self::assertStringContainsString('<a class="lang" href="./" hreflang="sk" lang="sk" aria-label="Slovenská verzia">SK</a>', $en);
         self::assertStringContainsString('<base href="../">', $en);
         self::assertStringContainsString('aria-label="Main menu"', $en);
-        self::assertSame(['Races', 'News', 'Challenges', 'Gallery', 'About the club', 'SK'], $this->menu($en), 'EN menu bez nastavení = anglické predvolené');
+        self::assertSame(['Races', 'News', 'Challenges', 'Gallery', 'About the club'], $this->menu($en), 'EN menu bez nastavení = anglické predvolené');
         self::assertStringContainsString('Čergovrun · Čergov in our legs. All uphill.', $en);
         self::assertStringContainsString('<html lang="en"', $en);
         self::assertStringNotContainsString('Čergov v nohách. Šicko do kopca.', $en);
@@ -497,14 +511,35 @@ final class VzhladTest extends DbTestCase
         }
     }
 
+    public function testEnVerziuZapneAjAnglickyNazovVMenuBezEnTextovPreteku(): void
+    {
+        $this->prihlas();
+        self::assertSame(303, $this->ulozMenu('hreben', self::riadky(['preteky', 'Preteky', 'Races'], ['novinky', 'Novinky']))->status);
+        $sk = (string) $this->webSubor(self::HREBEN, 'index.html');
+        $en = (string) $this->webSubor(self::HREBEN, 'en/index.html');
+        self::assertStringContainsString('</nav><a class="lang" href="en/"', $sk);
+        self::assertSame(['Races', 'News'], $this->menu($en), 'chýbajúci EN názov = základný anglický');
+        self::assertStringContainsString('<html lang="en"', $en);
+        // anglický názov v menu klubu EN nezapne (klub anglickú stránku nemá)
+        self::assertSame(303, $this->ulozMenu('klub', self::riadky(['preteky', 'Preteky', 'Races']))->status);
+        self::assertStringNotContainsString('class="lang"', (string) $this->webSubor(self::KLUB, 'index.html'));
+        // menu na všetkých weboch z klubu (bez EN názvov) nezmaže EN názvy Behu hrebeňom
+        $o = $this->post('vzhlad_menu', ['web' => 'klub', 'akcia' => 'uloz', 'vsetky' => '1',
+            'polozka' => self::riadky(['novinky', 'Novinky'], ['preteky', 'Preteky'])]);
+        self::assertSame(303, $o->status, $o->telo);
+        self::assertSame(['News', 'Races'], $this->menu((string) $this->webSubor(self::HREBEN, 'en/index.html')));
+        $q = $this->db->query("SELECT hodnota FROM adm_nastavenia WHERE kluc = 'vzhlad.menu.hreben'")->fetchColumn();
+        self::assertSame('[{"stranka":"novinky","sk":"Novinky","en":""},{"stranka":"preteky","sk":"Preteky","en":"Races"}]', $q);
+    }
+
     public function testEnMenuPouzijeNazovEnAZakladnyAnglickyNazov(): void
     {
         $this->prihlas();
         $this->db->exec("UPDATE adm_obsah SET data_en = '{\"popis\":\"The ridge race.\"}' WHERE typ = 'pretek' AND kluc = 'hreben'");
         $o = $this->ulozMenu('hreben', self::riadky(['novinky', 'Správy', 'Club news'], ['galeria', 'Fotky'], ['klub', 'Klub', 'About <us>']));
         self::assertSame(303, $o->status, $o->telo);
-        self::assertSame(['Správy', 'Fotky', 'Klub', 'EN'], $this->menu((string) $this->webSubor(self::HREBEN, 'index.html')));
-        self::assertSame(['Club news', 'Gallery', 'About <us>', 'SK'], $this->menu((string) $this->webSubor(self::HREBEN, 'en/index.html')));
+        self::assertSame(['Správy', 'Fotky', 'Klub'], $this->menu((string) $this->webSubor(self::HREBEN, 'index.html')));
+        self::assertSame(['Club news', 'Gallery', 'About <us>'], $this->menu((string) $this->webSubor(self::HREBEN, 'en/index.html')));
         self::assertStringContainsString('About &lt;us&gt;', (string) $this->webSubor(self::HREBEN, 'en/index.html'));
         // klub nemá nastavené menu, ostalo zo šablóny
         self::assertSame(['Preteky', 'Novinky', 'Výzvy', 'Galéria', 'O klube'], $this->menu((string) $this->webSubor(self::KLUB, 'index.html')));

@@ -23,7 +23,7 @@ final class Vzhlad
         'preteky' => ['klub', '#preteky', 'Preteky', 'Races'],
         'novinky' => ['klub', 'novinky/', 'Novinky', 'News'],
         'vyzvy' => ['klub', 'vyzvy/', 'Výzvy', 'Challenges'],
-        'galeria' => ['klub', '#galeria', 'Galéria', 'Gallery'],
+        'galeria' => ['klub', 'galeria/', 'Galéria', 'Gallery'],
         'klub' => ['klub', 'klub/', 'O klube', 'About the club'],
         'hreben' => ['hreben', '', 'Beh hrebeňom Čergova', 'Ridge Run of Čergov'],
         'umirak' => ['umirak', '', 'Čergovský umirak', 'Čergovský umirak'],
@@ -137,14 +137,13 @@ final class Vzhlad
                     }
                     $vnutro = "\n   " . $a . "\n  ";
                 }
-                if ($prepinac !== '') {
-                    $odkaz = $prepinac === 'en'
-                        ? '<a class="lang" href="en/" hreflang="en" lang="en" aria-label="English version">EN</a>'
-                        : '<a class="lang" href="./" hreflang="sk" lang="sk" aria-label="Slovenská verzia">SK</a>';
-                    $dlzka = strlen(rtrim($vnutro));
-                    $vnutro = substr($vnutro, 0, $dlzka) . $odkaz . substr($vnutro, $dlzka);
-                }
-                return '<nav aria-label="' . ($en ? 'Main menu' : 'Hlavné menu') . '" id="menu">' . $vnutro . '</nav>';
+                // Prepínač jazyka je hneď za menu (nie v ňom), aby bol viditeľný aj na mobile, kde je menu schované pod ☰
+                $odkaz = match ($prepinac) {
+                    'en' => '<a class="lang" href="en/" hreflang="en" lang="en" aria-label="English version">EN</a>',
+                    'sk' => '<a class="lang" href="./" hreflang="sk" lang="sk" aria-label="Slovenská verzia">SK</a>',
+                    default => '',
+                };
+                return '<nav aria-label="' . ($en ? 'Main menu' : 'Hlavné menu') . '" id="menu">' . $vnutro . '</nav>' . $odkaz;
             }, $html);
         if ($vysledok === null) {
             throw new \RuntimeException('Chyba regulárneho výrazu: ' . preg_last_error_msg());

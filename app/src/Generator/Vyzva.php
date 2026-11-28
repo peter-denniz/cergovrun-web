@@ -10,7 +10,7 @@ use Cergovrun\Obsah\CistenieHtml;
  *
  * Čistá funkcia bez DB. Mení len existujúce miesta v šablónach Výziev, ich kód ani šablóny sa nemenia:
  *  - upútavka `#challenge` na úvode klubu: nadpis `<h2>` a odsek `<p>` vedľa štítku „Výzva Behaj Čergov“,
- *  - nadpis `<h1 id="vh">` na stránke `vyzvy/` (stránka nemá miesto na text, ten tam ostáva otvorený bod).
+ *  - nadpis `<h1 id="vh">` a text `<div id="vText">` na stránke `vyzvy/` (miesto pre text pridala session Výziev).
  * Každá zámena je presná (jedna zhoda), inak sa stránka nezmení. Text sa vkladá až do hotového HTML (nikdy cez
  * Sablona::dopln, takže `{{…}}` v ňom nič nerobí), nadpis cez Py::escape, text cez CistenieHtml (podruhé, pre istotu).
  * Prázdny názov alebo text nechá pôvodný text zo šablóny. Bez aktívnej výzvy sa táto trieda nevolá a výstup je
@@ -28,7 +28,7 @@ final class Vyzva
         if ($nazov === '' && $text === '') {
             return $html;
         }
-        return self::stranka(self::uputavka($html, $nazov, $text), $nazov);
+        return self::text(self::stranka(self::uputavka($html, $nazov, $text), $nazov), $text);
     }
 
     private static function uputavka(string $html, string $nazov, string $text): string
@@ -60,6 +60,22 @@ final class Vyzva
         $nova = preg_replace_callback(
             '~(<h1 id="vh" class="h2">)[^<]*(</h1>)~u',
             static fn (array $m): string => $m[1] . Py::escape($nazov) . $m[2],
+            $html,
+            2,
+            $pocet
+        );
+        return $nova === null || $pocet !== 1 ? $html : $nova;
+    }
+
+    /** Text výzvy do `<div class="vtext" id="vText">` na stránke vyzvy/ (čistý text nemá div, takže prvé `</div>` je koniec). */
+    private static function text(string $html, string $text): string
+    {
+        if ($text === '') {
+            return $html;
+        }
+        $nova = preg_replace_callback(
+            '~(<div class="vtext" id="vText">).*?(</div>)~su',
+            static fn (array $m): string => $m[1] . $text . $m[2],
             $html,
             2,
             $pocet

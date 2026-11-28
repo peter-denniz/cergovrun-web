@@ -713,6 +713,7 @@ final class VyzvyTest extends DbTestCase
         self::assertSame(1, substr_count($uvod, '<footer'), 'text neprerazil do pätičky');
         $vyzvy = $this->webSubor('vyzvy/index.html');
         self::assertStringContainsString('<h1 id="vh" class="h2">' . $e . '</h1>', $vyzvy);
+        self::assertStringContainsString('<div class="vtext" id="vText"><p>Zbieraj <b>km</b></p><p>Druhý</p>x{{odkaz klub}}</div>', $vyzvy, 'text výzvy aj na stránke vyzvy/');
         self::assertSame(1, substr_count($vyzvy, '<footer'), 'pätička vyzvy/ ostala');
         self::assertStringContainsString('Späť na úvod', $vyzvy);
         self::assertFileDoesNotExist($this->tmp . '/web/' . self::KLUB . '/data/' . Typy::VYZVA, 'vyzva.json nie je medzi verejnými dátami');
@@ -779,7 +780,9 @@ final class VyzvyTest extends DbTestCase
         $uvod = $this->webSubor('index.html');
         self::assertStringContainsString('<h2>Každý kilometer v&nbsp;Čergove sa ráta.</h2>', $uvod);
         self::assertStringContainsString('<p>Len text</p>', $uvod);
-        self::assertStringContainsString('<h1 id="vh" class="h2">Behaj Čergov</h1>', $this->webSubor('vyzvy/index.html'));
+        $vyzvy = $this->webSubor('vyzvy/index.html');
+        self::assertStringContainsString('<h1 id="vh" class="h2">Behaj Čergov</h1>', $vyzvy);
+        self::assertStringContainsString('<div class="vtext" id="vText"><p>Len text</p></div>', $vyzvy);
     }
 
     public function testNeplatnyVstupJeChybaSoZachovanymFormularomABezZmeny(): void
