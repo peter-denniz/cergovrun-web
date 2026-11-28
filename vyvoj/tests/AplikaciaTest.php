@@ -235,6 +235,18 @@ final class AplikaciaTest extends DbTestCase
         $this->relaciaData = $relaciaRedaktora;
         self::assertSame(303, $this->get('prehlad')->status, 'zablokovaný používateľ je odhlásený');
         self::assertArrayNotHasKey('pouzivatel_id', $this->relaciaData);
+
+        // Zmena hesla cez obnovu odhlási inú otvorenú reláciu toho istého používateľa.
+        $this->relaciaData = [];
+        $this->prihlas('sef@example.sk');
+        $relaciaSefa = $this->relaciaData;
+        $this->relaciaData = [];
+        $this->get('zabudnute');
+        $this->post('zabudnute', ['email' => 'sef@example.sk']);
+        $token = $this->odkazZPosty('obnova');
+        $this->post('obnova', ['t' => $token, 'heslo' => 'uplne-nove-1', 'heslo2' => 'uplne-nove-1']);
+        $this->relaciaData = $relaciaSefa;
+        self::assertSame(303, $this->get('prehlad')->status, 'po zmene hesla je stará relácia odhlásená');
     }
 
     public function testHlavnyAdminNemozeZablokovatAniZnizitSam(): void

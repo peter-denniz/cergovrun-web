@@ -55,7 +55,9 @@ final class Prihlasenie
 
         $p = $email === '' ? null : $this->pouzivatelia->najdiPodlaEmailu($email);
         $hash = $p['heslo_hash'] ?? null;
-        if ($p === null || !Hesla::over($heslo, $hash)) {
+        // Overiť vždy (aj neznámy e-mail ide cez falošný hash), aby čas odpovede neprezradil existenciu účtu.
+        $spravne = Hesla::over($heslo, $hash);
+        if ($p === null || !$spravne) {
             $this->blokovanie->zlyPokus('email', $kE);
             $this->blokovanie->zlyPokus('ip', $kIp);
             return new VysledokPrihlasenia(StavPrihlasenia::Zle);
