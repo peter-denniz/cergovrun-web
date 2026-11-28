@@ -224,6 +224,8 @@ final class StrankyTest extends DbTestCase
             $this->prihlas($email);
             self::assertSame(303, $this->uloz('klub/galeria/index.html', ['nadpis' => 'Fotky klubu ' . $email])->status);
             self::assertNotFalse($this->riadok('klub/galeria/index.html'));
+            // odkaz na Históriu len tomu, kto na ňu má oprávnenie (inak by viedol na zamietnutý prístup)
+            self::assertSame($email === 'admin@example.sk', str_contains($this->get('stranka', ['k' => 'klub/galeria/index.html'])->telo, 'História zmien tejto stránky'));
         }
     }
 
@@ -346,15 +348,20 @@ final class StrankyTest extends DbTestCase
     public function testObrazokPriZdielaniAEnglishTitulok(): void
     {
         $this->prihlas();
-        $this->uloz('hreben/index.html', ['titul' => 'Beh po hrebeni', 'obrazok' => 'galeria/bezec-listie.jpg'], 'zverejnit');
-        $html = $this->webSubor('behhrebenomcergova.cergovrun.sk/index.html');
-        self::assertStringContainsString('<title>Beh po hrebeni</title>', $html);
-        self::assertStringContainsString('galeria/bezec-listie.jpg', $html);
+        // anglická stránka vznikne, keď má pretek anglický text; má vlastné polia (titulok a popis EN)
+        $this->db->exec("UPDATE adm_obsah SET data_en = '{\"nazov\":\"Ridge Run\"}' WHERE typ = 'pretek' AND kluc = 'hreben'");
+        $this->uloz('hreben/index.html', ['titul' => 'Beh po hrebeni', 'obrazok' => 'galeria/podium.jpg'], 'zverejnit');
+        $this->uloz('hreben/en/index.html', ['titul' => 'Ridge run EN', 'popis' => 'English description'], 'zverejnit');
+        $sk = $this->webSubor('behhrebenomcergova.cergovrun.sk/index.html');
+        self::assertStringContainsString('<title>Beh po hrebeni</title>', $sk);
+        self::assertStringContainsString('content="https://cergovrun.sk/galeria/podium.jpg"', $sk);
+        self::assertStringNotContainsString('Ridge run EN', $sk);
+        $en = $this->webSubor('behhrebenomcergova.cergovrun.sk/en/index.html');
+        self::assertStringContainsString('<html lang="en"', $en);
+        self::assertStringContainsString('<title>Ridge run EN</title>', $en);
+        self::assertStringContainsString('content="English description"', $en);
+        self::assertStringNotContainsString('Beh po hrebeni', $en);
         self::assertStringNotContainsString('Beh po hrebeni', $this->webSubor('cergovskyumirak.cergovrun.sk/index.html'));
-        // anglická stránka má vlastné polia (titulok a popis EN); generátor ich použije, keď stránka /en/ vznikne
-        $this->uloz('hreben/en/index.html', ['titul' => 'Ridge run EN'], 'zverejnit');
-        $texty = Stranky::export($this->db)[0];
-        self::assertSame('Ridge run EN', $texty['hreben']['en/index.html']['titul']);
     }
 
     public function testSpolocna404MaTextyPreKazdyWebZvlast(): void

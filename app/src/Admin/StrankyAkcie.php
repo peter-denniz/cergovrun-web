@@ -200,7 +200,7 @@ final class StrankyAkcie
         string $sprava, array $nahlady, int $status = 200): Odpoved
     {
         $obsah = $sprava . SablonaStranok::formular($this->cesta, $this->relacia->csrfToken(), $kluc, $s, $hodnoty, $predvolene, $chyby, $riadok,
-            $this->obrazky(), $nahlady);
+            $this->obrazky(), $nahlady, Roly::smie((string) ($ja['rola'] ?? ''), 'historia'));
         return $this->stranka('Stránka: ' . $s['nazov'], $obsah, $ja, $status);
     }
 

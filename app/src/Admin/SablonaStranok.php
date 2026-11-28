@@ -52,7 +52,7 @@ final class SablonaStranok
      * @param list<array{0:string, 1:string}> $nahlady
      */
     public static function formular(string $cesta, string $csrf, string $kluc, array $s, array $hodnoty, array $predvolene, array $chyby,
-        ?array $riadok, array $obrazky, array $nahlady): string
+        ?array $riadok, array $obrazky, array $nahlady, bool $smieHistoriu = false): string
     {
         $html = '';
         foreach ($nahlady as [$text, $url]) {
@@ -95,7 +95,7 @@ final class SablonaStranok
                 . '<input type="hidden" name="k" value="' . Sablony::e($kluc) . '"><button type="submit">'
                 . ($riadok['stav'] === 'koncept' ? 'Zahodiť úpravy (vrátiť predvolené texty)' : 'Zahodiť neuverejnené zmeny') . '</button></form></div>';
         }
-        if ($riadok !== null) {
+        if ($riadok !== null && $smieHistoriu) {
             $html .= '<p class="male"><a href="' . Sablony::e($cesta) . '?a=historia&amp;polozka=' . (int) $riadok['id'] . '">História zmien tejto stránky</a> (tlačidlo Vrátiť).</p>';
         }
         return $html . '<p><a href="' . Sablony::e($cesta) . '?a=stranky">← Späť na stránky</a></p>';
@@ -113,7 +113,7 @@ final class SablonaStranok
             $vstup = '<textarea id="' . Sablony::e($id) . '" name="' . Sablony::e($meno) . '" rows="' . ($typ === 'html' && $max > 1000 ? 10 : 3) . '"' . $atr . '>'
                 . Sablony::e($hodnota) . '</textarea>';
         } elseif ($typ === 'obrazok') {
-            $moznosti = '<option value="">' . ($predvolene === '' ? '— obrázok webu —' : '— predvolený (' . $predvolene . ') —') . '</option>';
+            $moznosti = '<option value="">' . Sablony::e($predvolene === '' ? '— obrázok webu —' : '— predvolený (' . $predvolene . ') —') . '</option>';
             $zoznam = $obrazky;
             foreach ([$hodnota, $predvolene] as $c) {
                 if ($c !== '' && !array_key_exists($c, $zoznam)) {
