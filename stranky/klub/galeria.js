@@ -20,6 +20,7 @@ obsah("galeria").then(G=>{
   zoradenie=z==="najnovsie"||z==="najstarsie"?z:"";
   zorad.value=zoradenie;
   filter.hidden=false;
+  tlacidla();
   zorad.addEventListener("change",()=>{zoradenie=zorad.value;vykresli(true)});
   roky.addEventListener("click",e=>{const b=e.target.closest("button[data-rok]");if(!b)return;rok=b.dataset.rok;vykresli(true)});
  }
@@ -32,10 +33,12 @@ function ponukaRokov(){
  const r=[...new Set(fotky.filter(f=>f.datum).map(f=>f.datum.slice(0,4)))].sort().reverse();
  return fotky.some(f=>!f.datum)?[...r,"bez"]:r;
 }
+/* Tlačidlá sa vytvoria raz (stlačené tlačidlo musí ostať v DOM, aby neprišlo o fokus z klávesnice); menia sa len aria-pressed. */
 function tlacidla(){
- const p=ponukaRokov();
- roky.innerHTML=["",...p].map(r=>`<button type="button" data-rok="${esc(r)}" aria-pressed="${r===rok}">${r===""?"Všetky":r==="bez"?"Bez dátumu":esc(r)}</button>`).join("");
+ roky.innerHTML=["",...ponukaRokov()].map(r=>`<button type="button" data-rok="${esc(r)}" aria-pressed="false">${r===""?"Všetky":r==="bez"?"Bez dátumu":esc(r)}</button>`).join("");
 }
+function oznacRok(){for(const b of roky.children)b.setAttribute("aria-pressed",String(b.dataset.rok===rok))}
+const fotiek=n=>`${n} ${n===1?"fotka":n>=2&&n<=4?"fotky":"fotiek"}`;
 /* Zoznam viditeľných fotiek: filter roka a zoradenie podľa textu dátumu (nie podľa Date); rovnaký dátum = poradie klubu. */
 function vyber(){
  let v=fotky.filter(f=>rok===""||(rok==="bez"?!f.datum:f.datum.slice(0,4)===rok));
@@ -47,12 +50,12 @@ function vyber(){
 }
 function vykresli(zmena){
  viditelne=vyber();
- if(!filter.hidden)tlacidla();
+ if(!filter.hidden)oznacRok();
  mriezka.innerHTML=viditelne.length?viditelne.map((f,n)=>`<figure data-datum="${esc(f.datum)}"><a href="${esc(f.subor)}" data-i="${n}" aria-label="Zväčšiť fotku: ${esc(f.titulok||f.popis)}"><img src="${esc(f.subor)}" alt="${esc(f.popis)}"${f.vyrez?` style="object-position:${esc(f.vyrez)}"`:""} loading="lazy"></a>${f.titulok?`<figcaption>${esc(f.titulok)}</figcaption>`:""}</figure>`).join(""):"<p>V tomto roku tu nie sú žiadne fotky.</p>";
- pocet.textContent=filter.hidden?"":(viditelne.length===fotky.length?`${fotky.length} fotiek`:`Zobrazených ${viditelne.length} z ${fotky.length} fotiek`);
+ pocet.textContent=filter.hidden?"":(viditelne.length===fotky.length?fotiek(fotky.length):`Zobrazené: ${viditelne.length} z ${fotiek(fotky.length)}`);
  if(zmena){
   try{const q=new URLSearchParams();if(rok)q.set("rok",rok);if(zoradenie)q.set("zoradit",zoradenie);
-   history.replaceState(null,"",location.pathname+(q.size?"?"+q:""))}catch(e){}
+   history.replaceState(null,"",location.pathname+(q.toString()?"?"+q:""))}catch(e){}
  }
 }
 
