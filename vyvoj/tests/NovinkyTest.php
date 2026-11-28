@@ -101,7 +101,7 @@ final class NovinkyTest extends DbTestCase
         return $zmena + [
             'id' => '', 'verzia' => '0', 'krok' => 'ulozit',
             'nazov' => 'Jarný výbeh na Lysú & späť', 'datum' => '2026-12-05', 'kategoria' => 'Klub',
-            'perex' => 'Stretneme sa v sobotu ráno pri chate.', 'obrazok' => 'galeria/cesta-jesen.jpg',
+            'perex' => 'Stretneme sa v sobotu ráno pri chate "Na Lysej".', 'obrazok' => 'galeria/cesta-jesen.jpg',
             'obrazok_popis' => 'Lesná cesta', 'obsah' => "<p>Beží sa <b>pomaly</b>.</p>\n<ul><li>10 km</li></ul>",
         ];
     }
@@ -274,6 +274,8 @@ final class NovinkyTest extends DbTestCase
             self::assertStringNotContainsString('<img src=x', $o->telo, $pole); // formulár hodnotu escapuje
             self::assertStringContainsString('&lt;img src=x onerror=alert(1)&gt;', $o->telo, $pole);
         }
+        self::assertSame(422, $this->post('novinka_uloz', $this->clanok(['obrazok_popis' => 'x" onerror="alert(1)']))->status);
+        self::assertSame(422, $this->post('novinka_uloz', $this->clanok(['nazov' => 'a &lt;b']))->status);
         self::assertSame(422, $this->post('novinka_uloz', $this->clanok(['obrazok' => '../config/config.php']))->status);
         self::assertSame(422, $this->post('novinka_uloz', $this->clanok(['slug' => 'Zlá adresa']))->status);
         self::assertSame(422, $this->post('novinka_uloz', $this->clanok(['datum' => '2026-02-30']))->status);

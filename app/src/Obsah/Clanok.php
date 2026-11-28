@@ -12,7 +12,8 @@ use DateTimeImmutable;
  * - Poradie kľúčov nového článku je ako v novinky.json; pri úprave sa vychádza z uloženého objektu
  *   (poradie a neznáme kľúče ostanú), prepíšu sa len známe polia.
  * - novinky.js vkladá nazov, perex, kategoria, obrazok a obrazok_popis do stránky ako HTML bez escapovania
- *   (uvod.js ich escapuje). Preto sa v týchto poliach odmietnu znaky < > " a entity (&amp; …); samotné & je v poriadku.
+ *   (uvod.js ich escapuje). Preto sa v týchto poliach odmietnu znaky < > a entity (&amp; …); samotné & je v poriadku.
+ *   Do atribútu (alt) ide len obrazok_popis, preto len v ňom sa odmietne aj ".
  * - obrazok je prázdny alebo súbor z galeria/ (zoznam dá volajúci), obsah prechádza cez CistenieHtml.
  * - slug sa vytvorí z nadpisu (ASCII) a po vytvorení článku sa nemení (adresa novinky/#slug).
  */
@@ -49,8 +50,10 @@ final class Clanok
         foreach (['nazov' => $nazov, 'perex' => $perex, 'kategoria' => $kategoria, 'obrazok_popis' => $popis] as $k => $v) {
             if (mb_strlen($v) > self::MAX[$k]) {
                 $chyby[$k] = 'Text je príliš dlhý (najviac ' . self::MAX[$k] . ' znakov).';
-            } elseif (preg_match('/[<>"]|&(#?[a-z0-9]+);/i', $v)) {
-                $chyby[$k] = 'Text nesmie obsahovať znaky < > " ani HTML entity.';
+            } elseif (preg_match('/[<>]|&(#?[a-z0-9]+);/i', $v)) {
+                $chyby[$k] = 'Text nesmie obsahovať znaky < > ani HTML entity.';
+            } elseif ($k === 'obrazok_popis' && str_contains($v, '"')) {
+                $chyby[$k] = 'Popis fotky nesmie obsahovať úvodzovky " (použite „ “).';
             }
         }
 
