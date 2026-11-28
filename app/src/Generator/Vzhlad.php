@@ -172,14 +172,11 @@ final class Vzhlad
                         $cast[] = '<span class="' . $pole . '">' . Py::escape($vyber($p[$pole])) . '</span>';
                     }
                 }
-                $siete = '';
+                // odkazy sú priame deti `.foot` (flex s medzerou), v samostatných riadkoch, nie zlepené v jednom
                 foreach (['facebook' => 'Facebook', 'instagram' => 'Instagram', 'strava' => 'Strava'] as $k => $nazov) {
                     if ($p['siete'][$k] !== '') {
-                        $siete .= '<a href="' . Py::escape($p['siete'][$k]) . '" rel="noopener" aria-label="' . $nazov . '">' . $nazov . '</a>';
+                        $cast[] = '<a href="' . Py::escape($p['siete'][$k]) . '" rel="noopener" aria-label="' . $nazov . '">' . $nazov . '</a>';
                     }
-                }
-                if ($siete !== '') {
-                    $cast[] = '<span class="siete">' . $siete . '</span>';
                 }
                 foreach ($p['odkazy'] as $o) {
                     $cast[] = '<a href="' . Py::escape($o['url']) . '" rel="noopener">' . Py::escape($en && $o['en'] !== '' ? $o['en'] : $o['sk']) . '</a>';

@@ -11,7 +11,7 @@ use PDOException;
 use Throwable;
 
 /**
- * História zmien obsahu (krok 9) – jediné miesto, kde sa zapisuje adm_historia pre adm_obsah.
+ * História zmien obsahu (krok 9) – jediné miesto, kde sa zapisuje adm_historia pre adm_obsah (záznamy entity „nastavenia“ píše Obsah\Nastavenia, krok 11).
  *
  * zmen() vykoná zmenu riadku adm_obsah a zapíše stav riadku **pred** ňou v tej istej transakcii (vlastnej, ak volajúci
  * žiadnu nemá; Zverejnenie::zverejni už transakciu má). Chyba zmeny (napr. stará verzia) = žiadny záznam.

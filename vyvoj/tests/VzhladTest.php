@@ -426,7 +426,9 @@ final class VzhladTest extends DbTestCase
             self::assertStringContainsString('<span class="kontakt">Kontakt: Lukáš</span>', $h);
             self::assertStringContainsString('<span class="adresa">Čergov 1, Prešov</span>', $h);
             self::assertStringContainsString('<a href="https://www.facebook.com/x?a=1&amp;b=2" rel="noopener" aria-label="Facebook">Facebook</a>', $h);
-            self::assertStringContainsString('>Instagram</a><a href="https://strava.com/clubs/CergovRun"', $h);
+            self::assertStringContainsString("Facebook</a>\n  <a href=\"https://instagram.com/cergovrun\" rel=\"noopener\" aria-label=\"Instagram\">Instagram</a>\n  "
+                . '<a href="https://strava.com/clubs/CergovRun" rel="noopener" aria-label="Strava">Strava</a>', $h, 'každá sieť zvlášť, nie zlepené');
+            self::assertStringNotContainsString('class="siete"', $h);
             self::assertStringContainsString('<a href="https://cergovrun.sk/zasady/" rel="noopener">Zásady</a>', $h);
             self::assertStringNotContainsString('Čergov v nohách. Šicko do kopca.', $h, 'pôvodná pätička je preč');
         }
