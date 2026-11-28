@@ -43,6 +43,9 @@ function obdobieOd(string $obdobie, ?string $den = null): string
         if ($d === false || $d->format('Y-m-d') !== $den) {
             throw new InvalidArgumentException('Neplatný dátum (treba RRRR-MM-DD).');
         }
+        if ((int) $d->format('Y') < 2000 || (int) $d->format('Y') > 2100) {
+            throw new InvalidArgumentException('Dátum mimo rozsahu rokov 2000 až 2100.');
+        }
     }
     return match ($obdobie) {
         'tyzden' => $d->modify('-' . ((int) $d->format('N') - 1) . ' days')->format('Y-m-d'),

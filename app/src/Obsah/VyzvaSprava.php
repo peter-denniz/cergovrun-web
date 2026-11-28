@@ -96,7 +96,8 @@ final class VyzvaSprava
             if ($pred['nazov'] === $nazov && $pred['text'] === $textHtml && $pred['aktivna'] === $aktivna) {
                 return false;
             }
-            \Vyzvy\vyzvaUloz($this->db, $nazov, $textHtml, $aktivna, $kto ?? 0);
+            // stav pred zmenou vráti sama funkcia (číta ho pod zámkom), do histórie ide ten
+            $pred = \Vyzvy\vyzvaUloz($this->db, $nazov, $textHtml, $aktivna, $kto ?? 0);
             $this->historia(self::ENTITA_VYZVA, 1, 'vyzva', 'vyzva', 'Výzva: ' . $nazov, $akcia,
                 self::json(['nazov' => $pred['nazov'], 'text' => $pred['text'], 'aktivna' => $pred['aktivna']]), $kto, $vrateneZ);
             return true;

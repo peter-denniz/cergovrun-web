@@ -223,6 +223,9 @@ final class VyzvyTest extends DbTestCase
             'dátum s časom' => ['rok', '2026-11-28 10:00'],
             'prázdny dátum' => ['rok', ''],
             'neprestupný 29. 2.' => ['mesiac', '2027-02-29'],
+            'rok 0' => ['tyzden', '0000-01-01'],
+            'príliš starý rok' => ['rok', '1999-12-31'],
+            'príliš ďaleký rok' => ['rok', '2101-01-01'],
         ];
     }
 
@@ -601,6 +604,7 @@ final class VyzvyTest extends DbTestCase
         self::assertSame(422, $o->status);
         self::assertStringContainsString('Neplatný dátum', $o->telo);
         self::assertStringContainsString('Obdobie od <strong>2026-11-23</strong>', $o->telo, 'ukáže dnešné obdobie');
+        self::assertSame(422, $this->get('vyzvy', ['obdobie' => 'tyzden', 'den' => '0000-01-01'])->status, 'rok mimo rozsahu nie je 500');
         $o = $this->get('vyzvy', ['den' => ['pole']]);
         self::assertContains($o->status, [200, 422]);
     }
