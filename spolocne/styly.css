@@ -67,6 +67,8 @@ header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;backgroun
 header.top .bar{padding-block:10px}
 .bar{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
 .brand{font:400 26px var(--display);text-decoration:none;text-transform:uppercase;letter-spacing:.08em}
+/* Č z loga (labka vlka) namiesto prvého písmena; farbu a veľkosť berie z písma, spodok sedí na účiarí */
+.brand-c{display:inline-block;height:.93em;width:.63em;margin-right:.08em;vertical-align:baseline;fill:currentColor;stroke:currentColor;overflow:visible}
 nav{display:flex;gap:6px 26px;flex-wrap:wrap;align-items:center}
 nav a{font-size:11px;letter-spacing:.18em;text-transform:uppercase;text-decoration:none;color:var(--mute);padding:10px 0}
 nav a:hover{color:var(--ink)}
