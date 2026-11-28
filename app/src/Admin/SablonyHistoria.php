@@ -120,7 +120,7 @@ final class SablonyHistoria
 
     private static function vratit(string $cesta, string $csrf, int $hid, int $verzia, bool $velke = false): string
     {
-        return '<form class="riadok" method="post" action="' . Sablony::e($cesta) . '?a=historia_vrat">' . Sablony::csrf($csrf)
+        return '<form method="post" action="' . Sablony::e($cesta) . '?a=historia_vrat">' . Sablony::csrf($csrf)
             . '<input type="hidden" name="id" value="' . $hid . '"><input type="hidden" name="verzia" value="' . $verzia . '">'
             . '<button type="submit"' . ($velke ? ' class="hlavne"' : '') . ' title="Obnoví stav pred touto zmenou a zverejní web znova">Vrátiť</button></form>';
     }
