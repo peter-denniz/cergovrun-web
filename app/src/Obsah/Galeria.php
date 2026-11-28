@@ -20,9 +20,12 @@ final class Galeria
     public const KLUC = 'galeria';
     public const MAX = ['popis' => 200, 'titulok' => 120];
 
+    private readonly Historia $historia;
+
     /** @param Closure(): DateTimeImmutable $teraz */
     public function __construct(private readonly PDO $db, private readonly Closure $teraz)
     {
+        $this->historia = new Historia($db, $teraz);
     }
 
     /** @return array{id:int, stav:string, verzia:int, ma_koncept:bool, data:array<string, mixed>}|null */
@@ -95,29 +98,46 @@ final class Galeria
         $text = Formatovac::kompaktne($data);
         $q = $this->db->prepare("UPDATE adm_obsah SET data = IF(stav = 'koncept', ?, data), koncept = IF(stav = 'koncept', NULL, ?),
             verzia = verzia + 1, upravil = ?, upravene = ? WHERE id = ? AND verzia = ?");
-        $q->execute([$text, $text, $kto, $this->cas(), $album['id'], $verzia]);
-        if ($q->rowCount() === 0) {
-            throw new DomainException('Galériu medzitým zmenil niekto iný. Otvorte ju znova a zmeny urobte ešte raz.');
-        }
+        $this->historia->zmen($album['id'], 'uprava', $kto, function () use ($q, $text, $kto, $album, $verzia): void {
+            $q->execute([$text, $text, $kto, $this->cas(), $album['id'], $verzia]);
+            if ($q->rowCount() === 0) {
+                throw new DomainException('Galériu medzitým zmenil niekto iný. Otvorte ju znova a zmeny urobte ešte raz.');
+            }
+        });
         return $album['id'];
     }
 
     /** Pracovnú verziu dá na web. Volá sa v transakcii zverejnenia. */
     public function oznacZverejnene(int $kto): void
     {
-        $this->db->prepare("UPDATE adm_obsah SET data = COALESCE(koncept, data), koncept = NULL, stav = 'zverejnene',
-            zverejnene = ?, verzia = verzia + 1, upravil = ?, upravene = ? WHERE typ = 'album' AND kluc = ?")
-            ->execute([$this->cas(), $kto, $this->cas(), self::KLUC]);
+        $this->historia->zmen($this->id(), 'zverejnenie', $kto, function () use ($kto): void {
+            $this->db->prepare("UPDATE adm_obsah SET data = COALESCE(koncept, data), koncept = NULL, stav = 'zverejnene',
+                zverejnene = ?, verzia = verzia + 1, upravil = ?, upravene = ? WHERE typ = 'album' AND kluc = ?")
+                ->execute([$this->cas(), $kto, $this->cas(), self::KLUC]);
+        });
     }
 
     public function zahodZmeny(int $kto): void
     {
-        $q = $this->db->prepare("UPDATE adm_obsah SET koncept = NULL, verzia = verzia + 1, upravil = ?, upravene = ?
-            WHERE typ = 'album' AND kluc = ? AND koncept IS NOT NULL");
-        $q->execute([$kto, $this->cas(), self::KLUC]);
-        if ($q->rowCount() === 0) {
-            throw new DomainException('Galéria nemá neuverejnené zmeny.');
+        $this->historia->zmen($this->id(), 'zahodenie', $kto, function () use ($kto): void {
+            $q = $this->db->prepare("UPDATE adm_obsah SET koncept = NULL, verzia = verzia + 1, upravil = ?, upravene = ?
+                WHERE typ = 'album' AND kluc = ? AND koncept IS NOT NULL");
+            $q->execute([$kto, $this->cas(), self::KLUC]);
+            if ($q->rowCount() === 0) {
+                throw new DomainException('Galéria nemá neuverejnené zmeny.');
+            }
+        });
+    }
+
+    private function id(): int
+    {
+        $q = $this->db->prepare("SELECT id FROM adm_obsah WHERE typ = 'album' AND kluc = ?");
+        $q->execute([self::KLUC]);
+        $id = $q->fetchColumn();
+        if ($id === false) {
+            throw new DomainException('Galéria v databáze chýba (najprv treba importovať data/*.json).');
         }
+        return (int) $id;
     }
 
     private function cas(): string

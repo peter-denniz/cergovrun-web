@@ -15,9 +15,12 @@ use PDO;
  */
 final class Preteky
 {
+    private readonly Historia $historia;
+
     /** @param Closure(): DateTimeImmutable $teraz */
     public function __construct(private readonly PDO $db, private readonly Closure $teraz)
     {
+        $this->historia = new Historia($db, $teraz);
     }
 
     /**
@@ -94,12 +97,14 @@ final class Preteky
         $sql .= ', verzia = verzia + 1, upravil = ?, upravene = ? WHERE id = ? AND typ = \'pretek\' AND verzia = ?';
         array_push($parametre, $kto, $this->cas(), $id, $verzia);
         $q = $this->db->prepare($sql);
-        $q->execute($parametre);
-        if ($q->rowCount() === 0) {
-            throw new DomainException($this->najdi($id) === null
-                ? 'Pretek neexistuje.'
-                : 'Pretek medzitým zmenil niekto iný. Otvorte ho znova a zmeny urobte ešte raz.');
-        }
+        $this->historia->zmen($id, 'uprava', $kto, function () use ($q, $parametre, $id): void {
+            $q->execute($parametre);
+            if ($q->rowCount() === 0) {
+                throw new DomainException($this->najdi($id) === null
+                    ? 'Pretek neexistuje.'
+                    : 'Pretek medzitým zmenil niekto iný. Otvorte ho znova a zmeny urobte ešte raz.');
+            }
+        });
     }
 
     /** Pracovnú verziu (SK aj EN) dá na web. Volá sa v transakcii zverejnenia. */
@@ -109,21 +114,25 @@ final class Preteky
         if ($verzie === null) {
             throw new DomainException('Pretek neexistuje.');
         }
-        $this->db->prepare("UPDATE adm_obsah SET data = COALESCE(koncept, data), koncept = NULL,
-                data_en = COALESCE(koncept_en, data_en), koncept_en = NULL, datum = ?, stav = 'zverejnene', zverejnene = ?,
-                verzia = verzia + 1, upravil = ?, upravene = ? WHERE id = ? AND typ = 'pretek'")
-            ->execute([self::datum(self::dekoduj($verzie[0])), $this->cas(), $kto, $this->cas(), $id]);
+        $this->historia->zmen($id, 'zverejnenie', $kto, function () use ($verzie, $kto, $id): void {
+            $this->db->prepare("UPDATE adm_obsah SET data = COALESCE(koncept, data), koncept = NULL,
+                    data_en = COALESCE(koncept_en, data_en), koncept_en = NULL, datum = ?, stav = 'zverejnene', zverejnene = ?,
+                    verzia = verzia + 1, upravil = ?, upravene = ? WHERE id = ? AND typ = 'pretek'")
+                ->execute([self::datum(self::dekoduj($verzie[0])), $this->cas(), $kto, $this->cas(), $id]);
+        });
     }
 
     /** Zahodí neuverejnené zmeny zverejneného preteku (SK aj EN). */
     public function zahodZmeny(int $id, int $kto): void
     {
-        $q = $this->db->prepare("UPDATE adm_obsah SET koncept = NULL, koncept_en = NULL, verzia = verzia + 1, upravil = ?, upravene = ?
-            WHERE id = ? AND typ = 'pretek' AND koncept IS NOT NULL");
-        $q->execute([$kto, $this->cas(), $id]);
-        if ($q->rowCount() === 0) {
-            throw new DomainException('Pretek nemá neuverejnené zmeny.');
-        }
+        $this->historia->zmen($id, 'zahodenie', $kto, function () use ($kto, $id): void {
+            $q = $this->db->prepare("UPDATE adm_obsah SET koncept = NULL, koncept_en = NULL, verzia = verzia + 1, upravil = ?, upravene = ?
+                WHERE id = ? AND typ = 'pretek' AND koncept IS NOT NULL");
+            $q->execute([$kto, $this->cas(), $id]);
+            if ($q->rowCount() === 0) {
+                throw new DomainException('Pretek nemá neuverejnené zmeny.');
+            }
+        });
     }
 
     /** @return array{zverejnene:int, zmeny:int} */

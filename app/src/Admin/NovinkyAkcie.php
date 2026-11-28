@@ -205,7 +205,7 @@ final class NovinkyAkcie
                 $this->novinky->zahodZmeny($id, $kto);
                 $this->relacia->nastavSpravu('Neuverejnené zmeny sú zahodené.');
             } else {
-                $this->novinky->zmaz($id);
+                $this->novinky->zmaz($id, $kto);
                 $this->relacia->nastavSpravu('Koncept je zmazaný.');
                 return Odpoved::presmeruj($this->cesta . '?a=novinky');
             }

@@ -45,6 +45,8 @@ final class Sablony
         'galeria' => ['Galéria', 'fotky'],
         'subory' => ['Súbory', 'subory'],
         'preteky' => ['Preteky', 'preteky'],
+        'historia' => ['História', 'historia'],
+        'zalohy' => ['Zálohy', 'zalohy'],
         'pouzivatelia' => ['Používatelia', 'pouzivatelia'],
     ];
 
@@ -91,6 +93,8 @@ final class Sablony
             . '.chyba,.chyba-pola{color:#9b1c1c;font-weight:600}.sprava{color:#1f4d2b;font-weight:600}'
             . 'table{border-collapse:collapse;width:100%;background:#fff}td,th{padding:.45rem;border-bottom:1px solid #ddd;text-align:left;vertical-align:top}'
             . 'td form{display:inline}.male{font-size:.85rem;color:#5b665d}'
+            . 'pre.json{white-space:pre-wrap;word-break:break-word;background:#f4f6f4;padding:.6rem;max-height:28rem;overflow:auto;font-size:.8rem}'
+            . 'dl.udaje{display:grid;grid-template-columns:max-content 1fr;gap:.2rem 1rem}dl.udaje dd{margin:0}'
             . '.listy{display:flex;gap:.8rem;flex-wrap:wrap;align-items:end;margin-bottom:1rem}.hladanie{display:flex;gap:.5rem;align-items:end;flex-wrap:wrap}'
             . '.stav{font-size:.8rem;padding:.1rem .45rem;border-radius:4px;background:#e6e9e4;white-space:nowrap}'
             . '.stav.zverejnene{background:#d5ead9;color:#1f4d2b}.stav.zmeny{background:#fbe8c8}.stav.ukazka{background:#e3e3f3}'

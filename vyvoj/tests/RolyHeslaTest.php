@@ -25,6 +25,9 @@ final class RolyHeslaTest extends TestCase
             'preteky' => [false, true, true],
             'vyzvy_rebricek' => [false, true, true],
             'vzhlad' => [false, true, true],
+            'historia' => [false, true, true],
+            'zalohy' => [false, true, true],
+            'zalohy_stiahnut' => [false, false, true],
             'pouzivatelia' => [false, false, true],
         ];
         foreach ($tabulka as $opravnenie => [$r, $a, $h]) {

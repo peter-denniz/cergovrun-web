@@ -20,9 +20,12 @@ use PDOException;
  */
 final class Novinky
 {
+    private readonly Historia $historia;
+
     /** @param Closure(): DateTimeImmutable $teraz */
     public function __construct(private readonly PDO $db, private readonly Closure $teraz)
     {
+        $this->historia = new Historia($db, $teraz);
     }
 
     /**
@@ -100,17 +103,19 @@ final class Novinky
             throw new DomainException('Článok s adresou „' . $slug . '“ už existuje. Zmeňte adresu alebo nadpis.');
         }
         $poradie = (int) $this->db->query("SELECT COALESCE(MIN(poradie), 1) - 1 FROM adm_obsah WHERE typ = 'novinka'")->fetchColumn();
-        try {
-            $this->db->prepare("INSERT INTO adm_obsah (typ, web, kluc, stav, poradie, datum, ukazka, data, upravil, upravene)
-                VALUES ('novinka', 'klub', ?, 'koncept', ?, ?, ?, ?, ?, ?)")
-                ->execute([$slug, $poradie, ...self::odvodene($data), Formatovac::kompaktne($data), $kto, $this->cas()]);
-        } catch (PDOException $e) {
-            if ($e->getCode() === '23000') {
-                throw new DomainException('Článok s adresou „' . $slug . '“ už existuje.');
+        return $this->historia->zmen(null, 'vytvorenie', $kto, function () use ($slug, $poradie, $data, $kto): int {
+            try {
+                $this->db->prepare("INSERT INTO adm_obsah (typ, web, kluc, stav, poradie, datum, ukazka, data, upravil, upravene)
+                    VALUES ('novinka', 'klub', ?, 'koncept', ?, ?, ?, ?, ?, ?)")
+                    ->execute([$slug, $poradie, ...self::odvodene($data), Formatovac::kompaktne($data), $kto, $this->cas()]);
+            } catch (PDOException $e) {
+                if ($e->getCode() === '23000') {
+                    throw new DomainException('Článok s adresou „' . $slug . '“ už existuje.');
+                }
+                throw $e;
             }
-            throw $e;
-        }
-        return (int) $this->db->lastInsertId();
+            return (int) $this->db->lastInsertId();
+        });
     }
 
     /**
@@ -127,45 +132,51 @@ final class Novinky
                 verzia = verzia + 1, upravil = ?, upravene = ?
             WHERE id = ? AND typ = 'novinka' AND verzia = ?");
         [$datum, $ukazka] = self::odvodene($data);
-        $q->execute([$text, $text, $datum, $ukazka, $kto, $this->cas(), $id, $verzia]);
-        if ($q->rowCount() === 0) {
-            throw new DomainException($this->najdi($id) === null
-                ? 'Článok neexistuje.'
-                : 'Článok medzitým zmenil niekto iný. Otvorte ho znova a zmeny urobte ešte raz.');
-        }
+        $this->historia->zmen($id, 'uprava', $kto, function () use ($q, $text, $datum, $ukazka, $kto, $id, $verzia): void {
+            $q->execute([$text, $text, $datum, $ukazka, $kto, $this->cas(), $id, $verzia]);
+            if ($q->rowCount() === 0) {
+                throw new DomainException($this->najdi($id) === null
+                    ? 'Článok neexistuje.'
+                    : 'Článok medzitým zmenil niekto iný. Otvorte ho znova a zmeny urobte ešte raz.');
+            }
+        });
     }
 
     /** Pracovnú verziu dá na web (stav zverejnene). Volá sa v transakcii zverejnenia. */
     public function oznacZverejnene(int $id, int $kto): void
     {
-        $this->zapisData($id, $kto, "stav = 'zverejnene', zverejnene = ?", [$this->cas()]);
+        $this->historia->zmen($id, 'zverejnenie', $kto, fn () => $this->zapisData($id, $kto, "stav = 'zverejnene', zverejnene = ?", [$this->cas()]));
     }
 
     /** Stiahne článok z webu (stav koncept, pracovná verzia sa zachová). Volá sa v transakcii zverejnenia. */
     public function stiahni(int $id, int $kto): void
     {
-        $this->zapisData($id, $kto, "stav = 'koncept'", []);
+        $this->historia->zmen($id, 'stiahnutie', $kto, fn () => $this->zapisData($id, $kto, "stav = 'koncept'", []));
     }
 
     /** Zahodí neuverejnené zmeny zverejneného článku. */
     public function zahodZmeny(int $id, int $kto): void
     {
-        $q = $this->db->prepare("UPDATE adm_obsah SET koncept = NULL, verzia = verzia + 1, upravil = ?, upravene = ?
-            WHERE id = ? AND typ = 'novinka' AND koncept IS NOT NULL");
-        $q->execute([$kto, $this->cas(), $id]);
-        if ($q->rowCount() === 0) {
-            throw new DomainException('Článok nemá neuverejnené zmeny.');
-        }
+        $this->historia->zmen($id, 'zahodenie', $kto, function () use ($id, $kto): void {
+            $q = $this->db->prepare("UPDATE adm_obsah SET koncept = NULL, verzia = verzia + 1, upravil = ?, upravene = ?
+                WHERE id = ? AND typ = 'novinka' AND koncept IS NOT NULL");
+            $q->execute([$kto, $this->cas(), $id]);
+            if ($q->rowCount() === 0) {
+                throw new DomainException('Článok nemá neuverejnené zmeny.');
+            }
+        });
     }
 
-    /** Zmaže koncept (zverejnený článok treba najprv stiahnuť z webu). */
-    public function zmaz(int $id): void
+    /** Zmaže koncept (zverejnený článok treba najprv stiahnuť z webu). Stav ostane v histórii (dá sa vrátiť). */
+    public function zmaz(int $id, ?int $kto = null): void
     {
-        $q = $this->db->prepare("DELETE FROM adm_obsah WHERE id = ? AND typ = 'novinka' AND stav = 'koncept'");
-        $q->execute([$id]);
-        if ($q->rowCount() === 0) {
-            throw new DomainException('Zmazať sa dá len koncept. Zverejnený článok najprv stiahnite z webu.');
-        }
+        $this->historia->zmen($id, 'zmazanie', $kto, function () use ($id): void {
+            $q = $this->db->prepare("DELETE FROM adm_obsah WHERE id = ? AND typ = 'novinka' AND stav = 'koncept'");
+            $q->execute([$id]);
+            if ($q->rowCount() === 0) {
+                throw new DomainException('Zmazať sa dá len koncept. Zverejnený článok najprv stiahnite z webu.');
+            }
+        });
     }
 
     /** @return array{zverejnene:int, koncept:int, zmeny:int} */

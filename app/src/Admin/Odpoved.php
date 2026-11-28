@@ -19,6 +19,9 @@ final class Odpoved
     /** @var array<string, string> */
     public array $hlavicky;
 
+    /** Súbor, ktorý sa pošle namiesto `telo` (stiahnutie zálohy; číta sa po častiach, nie do pamäte). */
+    public ?string $subor = null;
+
     /** @param array<string, string> $hlavicky */
     public function __construct(public int $status, public string $telo = '', array $hlavicky = [])
     {

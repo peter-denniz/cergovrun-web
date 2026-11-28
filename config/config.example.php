@@ -44,6 +44,13 @@ return [
     // Mimo webrootu, mimo zverejnenie_ciel aj nahlad_ciel; mimo repa alebo v dist/<priečinok>. Pri zverejnení sa
     // súbory skopírujú do webu klubu (cergovrun.sk/media/…). Lokálne: __DIR__ . '/../dist/media'.
     'media_ulozisko' => '/cesta/mimo/webrootu/media',
+    // Zálohy (krok 9): priečinok pre zaloha-RRRRMMDD-HHMMSS.tar (DB + médiá). Mimo webrootu, mimo repa alebo v dist/<priečinok>,
+    // mimo zverejnenie_ciel, nahlad_ciel aj media_ulozisko. Bez neho obrazovka Zálohy a app/zaloha.php hlásia chybu.
+    // Lokálne: __DIR__ . '/../dist/zalohy'. Na serveri napr. priečinok vedľa config/ (nie vo webroote).
+    'zaloha_priecinok' => '/cesta/mimo/webrootu/zalohy',
+    // Koľko dní sa zálohy držia (najnovšia ostane vždy) a koľko dní história zmien (app/zaloha.php ju čistí).
+    // 'zaloha_dni' => 30,
+    // 'historia_dni' => 365,
     // Zdroj šablón a spoločných súborov webu (koreň repa); predvolene priečinok nad app/.
     // 'web_zdroj' => '/cesta/k/repu',
 ];

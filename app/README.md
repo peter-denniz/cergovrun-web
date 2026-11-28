@@ -152,7 +152,41 @@ Kód: `app/src/Obsah/` `Pretek` (formulár ↔ objekt, kontroly), `Preteky` (DB,
 `zluc`/`zlucPreteky`); `Export` zapisuje `preteky.en.json` (len ak EN existuje), `Generator` z neho zloží `en/index.html`
 (`stranky.json` → web → `en`, `data`); `app/src/Admin/` `PretekyAkcie`, `SablonaPreteku`. `zostav.py` EN nepozná a kľúč `en` ignoruje.
 
-Testy (DB `cergovrun_test` sa pri každom teste **zmaže a vytvorí nanovo**; iné nastavenie v kópii `vyvoj\phpunit.xml`):
+### História zmien, Vrátiť a zálohy (krok 9)
+Potrebné: `app\migruj.php` (migrácia `0008`, tabuľka `adm_historia`) a v `config/config.php` `'zaloha_priecinok' => __DIR__ . '/../dist/zalohy'`
+(mimo repa alebo v `dist/`, mimo `zverejnenie_ciel`, `nahlad_ciel`, `media_ulozisko`; inak administrácia aj skript odmietnu).
+- **História** (menu História, rola admin a vyššia): každé uloženie, zverejnenie, stiahnutie, zahodenie zmien a zmazanie článku, galérie
+  a preteku zapíše `Obsah\Historia::zmen` v **tej istej transakcii** ako zmenu (kto, kedy, čo, celý riadok `adm_obsah` pred zmenou,
+  texty bajtovo). Neúspešná zmena (stará verzia, zlyhané zverejnenie) záznam nezanechá. Filter podľa položky (klik na názov) a typu,
+  Detail ukáže stav pred zmenou (SK/EN, koncept) a či sa líši od dnešného.
+- **Vrátiť** = položka dostane stav, aký mala pred zvolenou zmenou, ako **nová zmena** (záznam `vratenie`, dá sa vrátiť späť).
+  Formulár nesie len id záznamu a verziu položky (CSRF, POST); iná verzia = 409. Ak je položka teraz alebo po vrátení zverejnená,
+  beží v transakcii zverejnenia (web sa vygeneruje znova; pri chybe sa nezmení DB ani web). Zmazaný koncept sa vráti s pôvodným id.
+  Vytvorenie sa nevracia. Odmietne sa, ak starý stav používa fotku/súbor, ktorý sa medzitým z knižnice zmazal.
+- **Zálohy** (menu Zálohy, admin): zoznam a **Zálohovať teraz**; **Stiahnuť** len hlavný admin (záloha obsahuje účty, hashe hesiel a
+  šifrované tokeny Výziev). Záloha = `zaloha-RRRRMMDD-HHMMSS.tar` (UTC) s `databaza.sql.gz` (tabuľky `adm_*` a `vyz_*`, výpis v PHP,
+  jeden príkaz na riadok, hodnoty hexadecimálne), `media/` (kópia úložiska) a `info.json` (počty, SHA-256 výpisu).
+```powershell
+& "$t\php\php.exe" app\zaloha.php      # záloha + rotácia (zaloha_dni, 30) + vyčistenie histórie (historia_dni, 365)
+& "$t\php\php.exe" app\obnov-zalohu.php dist\zalohy\zaloha-….tar --db cergovrun_obnova_test [--media prázdny-priečinok]
+```
+Obnova skriptom ide **len do DB s menom `*_test`** (vytvorí ju; tabuľky `adm_*`/`vyz_*` nahradí), overí kontrolný súčet a archív s inými
+súbormi odmietne. **Ostrá obnova (ručne, keď treba):** v WebAdmine/phpMyAdmine najprv export aktuálnej DB, potom rozbaliť `.tar`
+(napr. 7-Zip), `databaza.sql.gz` importovať cez phpMyAdmin (Import, kódovanie utf-8) a obsah `media/` nahrať do `media_ulozisko`;
+nakoniec v administrácii Novinky → **Zverejniť web znova**.
+
+**Cron na serveri (krok 12):** v WebAdmine → Plánované úlohy každú noc, napr. o 3:15:
+```
+15 3 * * * /usr/local/bin/php /cesta/k/app/zaloha.php
+```
+(cestu k PHP 8.3 a k `app/` overiť v kroku 0; výstup chyby ide na stderr, kód 1). Ak cron nebude, náhrada „pri prvom prihlásení admina
+v daný deň“ zatiaľ nie je (otvorené v zadaní). Websupport robí vlastné denné zálohy navyše.
+
+Kód: `app/src/Obsah/Historia.php` (zápis, zoznam, Vrátiť, čistenie), `app/src/Zalohy/` `Vypis` (SQL výpis/nahratie cez PDO, bez
+`mysqldump`), `Zalohy` (archív, zoznam, rotácia, obnova, kontrola priečinka); `app/src/Admin/` `HistoriaAkcie`, `SablonyHistoria`;
+`Odpoved::$subor` (stiahnutie súboru bez načítania do pamäte).
+
+Testy (DB `cergovrun_test` sa pri každom teste **zmaže a vytvorí nanovo**, `ZalohaTest` si vytvorí a na konci zmaže aj `cergovrun_obnova_test`; iné nastavenie v kópii `vyvoj\phpunit.xml`):
 ```powershell
 & "$t\php\php.exe" vyvoj\vendor\bin\phpunit -c vyvoj
 ```

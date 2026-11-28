@@ -50,6 +50,7 @@ final class Aplikacia
         private ?NovinkyAkcie $novinky = null,
         private ?MediaAkcie $media = null,
         private ?PretekyAkcie $preteky = null,
+        private ?HistoriaAkcie $historia = null,
     ) {
         $this->cesta = self::cestaZUrl($adminUrl);
     }
@@ -65,7 +66,8 @@ final class Aplikacia
         $akcia = $p->akcia() === '' ? 'prehlad' : $p->akcia();
         $definicia = self::AKCIE[$akcia] ?? ($this->novinky !== null ? (NovinkyAkcie::AKCIE[$akcia] ?? null) : null)
             ?? ($this->media !== null ? (MediaAkcie::AKCIE[$akcia] ?? null) : null)
-            ?? ($this->preteky !== null ? (PretekyAkcie::AKCIE[$akcia] ?? null) : null);
+            ?? ($this->preteky !== null ? (PretekyAkcie::AKCIE[$akcia] ?? null) : null)
+            ?? ($this->historia !== null ? (HistoriaAkcie::AKCIE[$akcia] ?? null) : null);
         if ($definicia === null) {
             return $this->stranka('Stránka neexistuje', '<p><a href="' . Sablony::e($this->cesta) . '">Späť</a></p>', null, 404);
         }
@@ -98,6 +100,9 @@ final class Aplikacia
         }
         if (isset(PretekyAkcie::AKCIE[$akcia]) && $this->preteky !== null && $ja !== null) {
             return $this->preteky->spracuj($akcia, $p, $ja);
+        }
+        if (isset(HistoriaAkcie::AKCIE[$akcia]) && $this->historia !== null && $ja !== null) {
+            return $this->historia->spracuj($akcia, $p, $ja);
         }
 
         return match ($akcia) {
@@ -162,6 +167,10 @@ final class Aplikacia
             $obsah .= '<div class="karta"><h2>Preteky</h2><p>Texty, termíny, propozície, výsledky a anglická verzia Behu hrebeňom'
                 . ($n['zmeny'] > 0 ? ' (' . $n['zmeny'] . ' s neuverejnenými zmenami)' : '') . '.</p><p><a class="tlacidlo" href="'
                 . Sablony::e($this->cesta) . '?a=preteky">Preteky</a></p></div>';
+        }
+        if ($this->historia !== null && $ja !== null && Roly::smie((string) $ja['rola'], 'historia')) {
+            $obsah .= '<div class="karta"><h2>História a zálohy</h2><p>Kto čo kedy zmenil, tlačidlo Vrátiť; zálohy databázy a médií.</p><p><a class="tlacidlo" href="'
+                . Sablony::e($this->cesta) . '?a=historia">História</a> <a class="tlacidlo" href="' . Sablony::e($this->cesta) . '?a=zalohy">Zálohy</a></p></div>';
         }
         $obsah .= '</div><p class="male">Ďalšie časti administrácie pribudnú v ďalších krokoch.</p>';
         return $this->stranka('Prehľad', $obsah, $ja);

@@ -8,10 +8,12 @@ use Cergovrun\Konfig;
 use Cergovrun\Media\Kniznica;
 use Cergovrun\Media\Spracovanie;
 use Cergovrun\Obsah\Galeria;
+use Cergovrun\Obsah\Historia;
 use Cergovrun\Obsah\Novinky;
 use Cergovrun\Obsah\Preteky;
 use Cergovrun\Obsah\Zverejnenie;
 use Cergovrun\Prostredie;
+use Cergovrun\Zalohy\Zalohy;
 use RuntimeException;
 use Throwable;
 
@@ -63,6 +65,8 @@ final class Web
                 $media,
             );
             $preteky = new PretekyAkcie(new Preteky($db, $teraz), $zverejnenie, $zdroj, $relacia, $cesta, $adresaNahladu, $media);
+            $historia = new HistoriaAkcie(new Historia($db, $teraz), $zverejnenie, $relacia, $cesta, self::zalohy($konfig, $db, $zdroj, $teraz),
+                (int) ($konfig['zaloha_dni'] ?? 30));
             $app = new Aplikacia(
                 $pouzivatelia,
                 new Prihlasenie($pouzivatelia, new Blokovanie($db, $teraz), $kluc, $teraz),
@@ -74,6 +78,7 @@ final class Web
                 $novinky,
                 $media,
                 $preteky,
+                $historia,
             );
             $metoda = (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET');
             if ($metoda === 'POST' && $_POST === [] && $_FILES === [] && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
@@ -112,6 +117,13 @@ final class Web
         foreach ($odpoved->hlavicky as $meno => $hodnota) {
             header($meno . ': ' . $hodnota);
         }
+        if ($odpoved->subor !== null) {
+            while (ob_get_level() > 0) {
+                ob_end_clean();
+            }
+            readfile($odpoved->subor);
+            return;
+        }
         echo $odpoved->telo;
     }
 
@@ -144,6 +156,22 @@ final class Web
             }
         }
         return $von;
+    }
+
+    /**
+     * Zálohy z configu (zaloha_priecinok); bez neho null (obrazovka Zálohy to oznámi).
+     * @param array<string, mixed> $konfig
+     */
+    public static function zalohy(array $konfig, \PDO $db, string $zdroj, \Closure $teraz): ?Zalohy
+    {
+        $priecinok = (string) ($konfig['zaloha_priecinok'] ?? '');
+        if ($priecinok === '') {
+            return null;
+        }
+        Zalohy::overPriecinok($zdroj, $priecinok, [(string) ($konfig['zverejnenie_ciel'] ?? ''), (string) ($konfig['nahlad_ciel'] ?? ''),
+            (string) ($konfig['media_ulozisko'] ?? '')]);
+        $media = (string) ($konfig['media_ulozisko'] ?? '');
+        return new Zalohy($db, $priecinok, $media === '' ? null : $media, $teraz, (int) ($konfig['zaloha_dni'] ?? 30));
     }
 
     /** @param array<string, mixed> $konfig */

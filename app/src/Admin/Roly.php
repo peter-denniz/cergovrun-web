@@ -27,6 +27,9 @@ final class Roly
         'preteky' => 'admin',
         'vyzvy_rebricek' => 'admin',
         'vzhlad' => 'admin',
+        'historia' => 'admin',
+        'zalohy' => 'admin',
+        'zalohy_stiahnut' => 'hlavny_admin',
         'pouzivatelia' => 'hlavny_admin',
     ];
 
