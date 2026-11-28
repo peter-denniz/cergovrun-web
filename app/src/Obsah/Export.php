@@ -18,9 +18,11 @@ final class Export
     }
 
     /**
+     * $navyse: [id => data] položky, ktoré sa pridajú bez ohľadu na stav, s týmto obsahom (náhľad konceptu, krok 5).
+     * @param array<int, string> $navyse
      * @return array<string, int|null> počet položiek podľa súboru; null = súbor sa nezapísal (typ nemá riadky)
      */
-    public function spusti(string $priecinok, bool $aj_koncepty = false): array
+    public function spusti(string $priecinok, bool $aj_koncepty = false, array $navyse = []): array
     {
         if (!is_dir($priecinok) && !mkdir($priecinok, 0775, true) && !is_dir($priecinok)) {
             throw new RuntimeException("Nepodarilo sa vytvoriť priečinok {$priecinok}");
@@ -28,7 +30,7 @@ final class Export
         // Najprv všetko zostaviť v pamäti, až potom zapisovať: chyba v dátach nezanechá polovicu súborov.
         $subory = [];
         foreach (Typy::SUBORY as $nazov => $def) {
-            $riadky = $this->riadky($def['typ'], $aj_koncepty);
+            $riadky = $this->riadky($def['typ'], $aj_koncepty, $navyse);
             $text = $this->text($def, $riadky);
             $subory[$nazov] = [$text, count($riadky)];
         }
@@ -44,13 +46,23 @@ final class Export
         return $vysledok;
     }
 
-    /** @return list<array{kluc:string, data:string}> */
-    private function riadky(string $typ, bool $aj_koncepty): array
+    /**
+     * @param array<int, string> $navyse
+     * @return list<array{kluc:string, data:string}>
+     */
+    private function riadky(string $typ, bool $aj_koncepty, array $navyse): array
     {
-        $podmienka = $aj_koncepty ? '' : " AND stav = 'zverejnene'";
-        $dotaz = $this->db->prepare("SELECT kluc, data FROM adm_obsah WHERE typ = ?{$podmienka} ORDER BY poradie, id");
-        $dotaz->execute([$typ]);
-        return $dotaz->fetchAll();
+        $ids = array_map('intval', array_keys($navyse));
+        $podmienka = $aj_koncepty ? '' : " AND (stav = 'zverejnene'"
+            . ($ids === [] ? '' : ' OR id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')') . ')';
+        $dotaz = $this->db->prepare("SELECT id, kluc, data FROM adm_obsah WHERE typ = ?{$podmienka} ORDER BY poradie, id");
+        $dotaz->execute($aj_koncepty ? [$typ] : [$typ, ...$ids]);
+        $riadky = [];
+        foreach ($dotaz->fetchAll() as $r) {
+            $id = (int) $r['id'];
+            $riadky[] = ['kluc' => $r['kluc'], 'data' => array_key_exists($id, $navyse) ? $navyse[$id] : $r['data']];
+        }
+        return $riadky;
     }
 
     /** @param list<array{kluc:string, data:string}> $riadky */

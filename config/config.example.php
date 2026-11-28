@@ -27,4 +27,19 @@ return [
     'admin_hmac_kluc' => 'ZMEN_MA_64_HEX_ZNAKOV',
     // Lokálne sa e-maily len zapisujú do súboru (predvolene vyvoj/posta/posta.txt, v .gitignore).
     // 'posta_subor' => __DIR__ . '/../vyvoj/posta/posta.txt',
+
+    // Zverejnenie (krok 5): kam generátor zapíše hotové weby (priečinky cergovrun.sk, behhrebenomcergova.cergovrun.sk …).
+    // Mimo repa alebo v dist/<priečinok> (dist/ je v .gitignore); generátor v ňom maže a nahrádza priečinky webov.
+    // Lokálne: __DIR__ . '/../dist/zverejnene' (lokálny server ho ukáže na http://127.0.0.1:8080/web/).
+    'zverejnenie_ciel' => '/cesta/k/rodicovi/webrootov',
+    // Lokálne: adresy webov do lokálneho servera, aby odkazy medzi webmi nevodili na ostrý web (na serveri vynechať).
+    // 'zverejnenie_adresy' => [
+    //     'klub' => 'http://127.0.0.1:8080/web/cergovrun.sk/',
+    //     'hreben' => 'http://127.0.0.1:8080/web/behhrebenomcergova.cergovrun.sk/',
+    //     'umirak' => 'http://127.0.0.1:8080/web/cergovskyumirak.cergovrun.sk/',
+    // ],
+    // Náhľady konceptov (neverejné, vydáva ich administrácia po prihlásení); predvolene systémový temp/cergovrun-nahlad.
+    // 'nahlad_ciel' => __DIR__ . '/../dist/nahlad',
+    // Zdroj šablón a spoločných súborov webu (koreň repa); predvolene priečinok nad app/.
+    // 'web_zdroj' => '/cesta/k/repu',
 ];

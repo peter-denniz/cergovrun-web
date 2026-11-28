@@ -94,6 +94,26 @@ Kód `app/src/Generator/`: `Generator` (zostav, spoj, zverejni), `Css` (uzavreti
 (značky `{{...}}`), `Py` (správanie Pythonu: strip, html.escape, json.dumps, konce riadkov), `Subory`.
 Test `GeneratorTest` spustí `python nastroje/zostav.py` (Python musí byť na PATH) a porovná všetko bajt po bajte.
 
+### Novinky a zverejnenie (krok 5)
+V `config/config.php` doplň (vzor v `config.example.php`):
+`'zverejnenie_ciel' => __DIR__ . '/../dist/zverejnene'`, `'nahlad_ciel' => __DIR__ . '/../dist/nahlad'` a lokálne
+`'zverejnenie_adresy'` (adresy `http://127.0.0.1:8080/web/<priečinok>/`, aby odkazy medzi webmi nevodili na ostrý web).
+Potom `app\migruj.php` (migrácia `0005`), ak je DB prázdna `app\importuj.php`, a server:
+```powershell
+& "$t\php\php.exe" -S 127.0.0.1:8080 vyvoj\lokalny-server.php
+```
+- `http://127.0.0.1:8080/admin/` → Novinky: zoznam (hľadanie, filter stavu), **+ Nový článok**, editor s tlačidlami
+  **Uložiť koncept**, **Náhľad** (vygeneruje web s týmto konceptom, nič nezverejní, otvorí sa len v tejto relácii),
+  **Zverejniť** (uloží a vygeneruje weby do `zverejnenie_ciel`). Pri zverejnenom článku navyše Stiahnuť z webu
+  a Zahodiť neuverejnené zmeny; koncept sa dá zmazať.
+- `http://127.0.0.1:8080/web/` = zverejnený web (lokálny server ho vydáva zo `zverejnenie_ciel`).
+- Úprava zverejneného článku sa ukladá do stĺpca `koncept`; na webe sa prejaví až po Zverejniť (nie pri zverejnení
+  iného článku). Zverejnenie beží v DB transakcii: ak generovanie zlyhá, stav sa vráti a web ostane bez zmeny.
+
+Kód: `app/src/Obsah/` `Novinky` (DB), `Clanok` (polia a overenie), `CistenieHtml` (povolené značky), `Zverejnenie`
+(export → generátor, náhľad, zámok); `app/src/Admin/` `NovinkyAkcie` (akcie a náhľad súborov), `SablonyNovinky`
+(zoznam), `SablonaClanku` (editor); `admin/editor.js` (panel B/I/odkaz/nadpis/zoznam nad textovým poľom).
+
 Testy (DB `cergovrun_test` sa pri každom teste **zmaže a vytvorí nanovo**; iné nastavenie v kópii `vyvoj\phpunit.xml`):
 ```powershell
 & "$t\php\php.exe" vyvoj\vendor\bin\phpunit -c vyvoj

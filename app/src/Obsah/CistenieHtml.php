@@ -1,0 +1,97 @@
+<?php
+declare(strict_types=1);
+
+namespace Cergovrun\Obsah;
+
+use DOMDocument;
+use DOMElement;
+use DOMNode;
+use DOMText;
+
+/**
+ * Čistenie HTML z editora článku (zadanie: „text z editora sa na serveri čistí podľa povolených značiek“).
+ * Povolené značky sú tie, ktoré už používajú data/novinky.json, plus h3/strong/em/br. Atribúty len href pri <a>
+ * (http, https, mailto). Nepovolená značka sa rozbalí (text ostane), script/style/iframe… sa zahodia aj s obsahom,
+ * div sa zmení na p. Výstup serializuje vlastný kód (saveHTML by kódoval diakritiku na entity), takže čisté HTML
+ * z data/novinky.json prejde bajtovo bez zmeny.
+ */
+final class CistenieHtml
+{
+    public const ZNACKY = ['p', 'h2', 'h3', 'ul', 'ol', 'li', 'b', 'strong', 'i', 'em', 'a', 'br'];
+
+    /** Značky, ktorých obsah sa zahodí celý. */
+    private const ZAHODIT = ['script', 'style', 'iframe', 'object', 'embed', 'template', 'noscript', 'svg', 'math',
+        'textarea', 'select', 'button', 'form', 'input', 'head', 'title', 'meta', 'link', 'base', 'frame', 'frameset'];
+
+    private const PRAZDNE = ['br'];
+
+    public static function cisti(string $html): string
+    {
+        if (trim($html) === '') {
+            return '';
+        }
+        $dom = new DOMDocument('1.0', 'UTF-8');
+        $stare = libxml_use_internal_errors(true);
+        // Prefix s kódovaním a obal: libxml inak číta ako Latin-1 a pridá html/body.
+        $dom->loadHTML('<?xml encoding="UTF-8"?><div id="cistenie-koren">' . $html . '</div>',
+            LIBXML_NONET | LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD | LIBXML_COMPACT);
+        libxml_clear_errors();
+        libxml_use_internal_errors($stare);
+        $koren = $dom->getElementById('cistenie-koren');
+        if ($koren === null) {
+            return '';
+        }
+        return self::deti($koren);
+    }
+
+    private static function deti(DOMNode $uzol): string
+    {
+        $von = '';
+        foreach ($uzol->childNodes as $dieta) {
+            $von .= self::uzol($dieta);
+        }
+        return $von;
+    }
+
+    private static function uzol(DOMNode $uzol): string
+    {
+        if ($uzol instanceof DOMText) {
+            return htmlspecialchars($uzol->data, ENT_NOQUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8');
+        }
+        if (!$uzol instanceof DOMElement) {
+            return ''; // komentáre, spracovacie inštrukcie
+        }
+        $znacka = strtolower($uzol->tagName);
+        if (in_array($znacka, self::ZAHODIT, true)) {
+            return '';
+        }
+        if ($znacka === 'div') {
+            $znacka = 'p';
+        }
+        if (!in_array($znacka, self::ZNACKY, true)) {
+            return self::deti($uzol);
+        }
+        $atributy = '';
+        if ($znacka === 'a') {
+            $href = self::odkaz($uzol->getAttribute('href'));
+            if ($href === null) {
+                return self::deti($uzol);
+            }
+            $atributy = ' href="' . htmlspecialchars($href, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8') . '"';
+        }
+        if (in_array($znacka, self::PRAZDNE, true)) {
+            return '<' . $znacka . '>';
+        }
+        return '<' . $znacka . $atributy . '>' . self::deti($uzol) . '</' . $znacka . '>';
+    }
+
+    /** Povolený odkaz (http, https, mailto) alebo null. */
+    public static function odkaz(string $href): ?string
+    {
+        $href = trim($href);
+        if ($href === '' || preg_match('/[\x00-\x20\x7f]/', $href)) {
+            return null;
+        }
+        return preg_match('~^(https?://[^/?#\s]+|mailto:[^\s]+)~i', $href) ? $href : null;
+    }
+}

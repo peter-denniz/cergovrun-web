@@ -90,6 +90,19 @@ final class Relacia
         $this->data['sprava'] = $sprava;
     }
 
+    /** Náhľady konceptov, ktoré smie táto relácia otvoriť (posledných 10). */
+    public function pridajNahlad(string $id): void
+    {
+        $zoznam = is_array($this->data['nahlady'] ?? null) ? $this->data['nahlady'] : [];
+        $zoznam[] = $id;
+        $this->data['nahlady'] = array_slice($zoznam, -10);
+    }
+
+    public function smieNahlad(string $id): bool
+    {
+        return is_array($this->data['nahlady'] ?? null) && in_array($id, $this->data['nahlady'], true);
+    }
+
     public function vezmiSpravu(): ?string
     {
         $s = $this->data['sprava'] ?? null;

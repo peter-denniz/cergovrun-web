@@ -5,6 +5,8 @@ namespace Cergovrun\Admin;
 
 use Cergovrun\Db;
 use Cergovrun\Konfig;
+use Cergovrun\Obsah\Novinky;
+use Cergovrun\Obsah\Zverejnenie;
 use Cergovrun\Prostredie;
 use RuntimeException;
 use Throwable;
@@ -34,6 +36,22 @@ final class Web
                 session_regenerate_id(true);
             }, $teraz);
             $pouzivatelia = new Pouzivatelia($db);
+            $cesta = Aplikacia::cestaZUrl($adminUrl);
+            $zdroj = (string) ($konfig['web_zdroj'] ?? dirname(__DIR__, 3));
+            $novinky = new NovinkyAkcie(
+                new Novinky($db, $teraz),
+                new Zverejnenie(
+                    $db,
+                    $zdroj,
+                    (string) ($konfig['zverejnenie_ciel'] ?? ''),
+                    (string) ($konfig['nahlad_ciel'] ?? sys_get_temp_dir() . '/cergovrun-nahlad'),
+                    is_array($konfig['zverejnenie_adresy'] ?? null) ? $konfig['zverejnenie_adresy'] : [],
+                ),
+                $zdroj,
+                $relacia,
+                $cesta,
+                $adminUrl,
+            );
             $app = new Aplikacia(
                 $pouzivatelia,
                 new Prihlasenie($pouzivatelia, new Blokovanie($db, $teraz), $kluc, $teraz),
@@ -42,10 +60,18 @@ final class Web
                 new SuborovaPosta((string) ($konfig['posta_subor'] ?? SuborovaPosta::predvolenySubor())),
                 $adminUrl,
                 $teraz,
+                $novinky,
             );
+            $get = $_GET;
+            // Náhľad: <cesta>index.php/nahlad/<id>/<súbor> (relatívne odkazy webu potrebujú skutočnú cestu, nie ?a=)
+            $uri = (string) parse_url((string) ($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH);
+            $predpona = $cesta . 'index.php/nahlad/';
+            if (str_starts_with($uri, $predpona)) {
+                $get = ['a' => 'nahlad_subor', 'p' => rawurldecode(substr($uri, strlen($predpona)))];
+            }
             $odpoved = $app->spracuj(new Poziadavka(
                 (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'),
-                $_GET,
+                $get,
                 $_POST,
                 (string) ($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0'),
             ));

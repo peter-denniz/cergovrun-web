@@ -5,7 +5,7 @@ namespace Cergovrun\Admin;
 
 /**
  * Jednoduché HTML stránky prihlásenia, obnovy hesla, pozvánky a správy používateľov.
- * Rámec administrácie (menu, vzhľad) príde v kroku 5. Všetok text ide cez e().
+ * Rámec (stranka) od kroku 5: menu podľa roly, správy, skripty len zo self. Všetok text ide cez e().
  */
 final class Sablony
 {
@@ -28,32 +28,76 @@ final class Sablony
             . self::e($sprava) . '</p>';
     }
 
-    /** @param array<string, mixed>|null $ja */
-    public static function stranka(string $titul, string $obsah, string $cesta, string $csrf, ?array $ja = null): string
+    /** Správa z relácie: text začínajúci „!“ je chyba (konvencia Aplikacia::nastavSpravu). */
+    public static function flash(?string $sprava): string
+    {
+        if ($sprava === null || $sprava === '') {
+            return '';
+        }
+        return str_starts_with($sprava, '!') ? self::sprava(substr($sprava, 1), true) : self::sprava($sprava);
+    }
+
+    /** Položky menu: akcia => [názov, oprávnenie]. Zobrazia sa len tie, na ktoré má rola oprávnenie. */
+    public const MENU = [
+        '' => ['Prehľad', 'prehlad'],
+        'novinky' => ['Novinky', 'novinky'],
+        'pouzivatelia' => ['Používatelia', 'pouzivatelia'],
+    ];
+
+    /**
+     * Rámec administrácie: hlavička s menu podľa roly, správa, obsah. $sekcia = akcia aktívnej položky menu.
+     * @param array<string, mixed>|null $ja
+     * @param list<string> $skripty súbory vedľa admin/index.php (CSP dovolí len 'self')
+     */
+    public static function stranka(string $titul, string $obsah, string $cesta, string $csrf, ?array $ja = null,
+        string $sekcia = '', array $skripty = []): string
     {
         $hlavicka = '';
         if ($ja !== null) {
-            $hlavicka = '<header><span>' . self::e($ja['meno'] !== '' ? $ja['meno'] : $ja['email']) . ' · '
+            $menu = '';
+            foreach (self::MENU as $akcia => [$nazov, $opravnenie]) {
+                if (Roly::smie((string) $ja['rola'], $opravnenie)) {
+                    $menu .= '<a href="' . self::e($cesta) . ($akcia === '' ? '' : '?a=' . self::e($akcia)) . '"'
+                        . ($akcia === $sekcia ? ' aria-current="page"' : '') . '>' . self::e($nazov) . '</a>';
+                }
+            }
+            $hlavicka = '<header><strong class="znacka">Čergovrun · administrácia</strong><nav>' . $menu . '</nav>'
+                . '<span class="kto">' . self::e($ja['meno'] !== '' ? $ja['meno'] : $ja['email']) . ' · '
                 . self::e(Roly::NAZOV[$ja['rola']] ?? $ja['rola']) . '</span>'
-                . '<nav><a href="' . self::e($cesta) . '">Prehľad</a>'
-                . (Roly::smie($ja['rola'], 'pouzivatelia') ? ' <a href="' . self::e($cesta) . '?a=pouzivatelia">Používatelia</a>' : '')
-                . '</nav><form method="post" action="' . self::e($cesta) . '?a=odhlasenie">' . self::csrf($csrf)
+                . '<form method="post" action="' . self::e($cesta) . '?a=odhlasenie">' . self::csrf($csrf)
                 . '<button type="submit">Odhlásiť</button></form></header>';
+        }
+        $js = '';
+        foreach ($skripty as $s) {
+            $js .= '<script src="' . self::e($cesta . $s) . '" defer></script>';
         }
         return '<!doctype html><html lang="sk"><head><meta charset="utf-8">'
             . '<meta name="viewport" content="width=device-width, initial-scale=1">'
             . '<meta name="robots" content="noindex, nofollow">'
             . '<title>' . self::e($titul) . ' – Administrácia Čergovrun</title><style>'
-            . 'body{font-family:system-ui,sans-serif;margin:0;background:#f4f5f2;color:#1d2a1f}'
-            . 'main{max-width:46rem;margin:2rem auto;padding:0 1rem}'
+            . 'body{font-family:system-ui,sans-serif;margin:0;background:#f4f5f2;color:#1d2a1f;line-height:1.45}'
+            . 'main{max-width:62rem;margin:1.5rem auto;padding:0 1rem}'
             . 'header{display:flex;gap:1rem;align-items:center;flex-wrap:wrap;padding:.6rem 1rem;background:#1f4d2b;color:#fff}'
-            . 'header nav{flex:1}header a{color:#fff;margin-right:.8rem}'
+            . 'header nav{flex:1;display:flex;gap:.3rem;flex-wrap:wrap}header a{color:#fff;text-decoration:none;padding:.3rem .6rem;border-radius:5px}'
+            . 'header a:hover,header a[aria-current]{background:#ffffff26}.kto{font-size:.9rem;opacity:.9}'
             . 'form.ram{background:#fff;padding:1.2rem;border-radius:8px;display:grid;gap:.7rem;max-width:24rem}'
-            . 'label{display:grid;gap:.25rem}input,select,button{font:inherit;padding:.45rem}'
-            . 'button{cursor:pointer}.chyba{color:#9b1c1c;font-weight:600}.sprava{color:#1f4d2b;font-weight:600}'
-            . 'table{border-collapse:collapse;width:100%;background:#fff}td,th{padding:.4rem;border-bottom:1px solid #ddd;text-align:left}'
-            . 'td form{display:inline}'
-            . '</style></head><body>' . $hlavicka . '<main><h1>' . self::e($titul) . '</h1>' . $obsah . '</main></body></html>';
+            . 'label{display:grid;gap:.25rem}input,select,button,textarea{font:inherit;padding:.45rem}'
+            . 'button,.tlacidlo{cursor:pointer;border:1px solid #9aa79c;background:#fff;border-radius:6px;color:inherit;text-decoration:none;padding:.45rem .8rem;display:inline-block}'
+            . '.hlavne{background:#1f4d2b;color:#fff;border-color:#1f4d2b}.nebezpecne{color:#9b1c1c;border-color:#9b1c1c}'
+            . '.chyba,.chyba-pola{color:#9b1c1c;font-weight:600}.sprava{color:#1f4d2b;font-weight:600}'
+            . 'table{border-collapse:collapse;width:100%;background:#fff}td,th{padding:.45rem;border-bottom:1px solid #ddd;text-align:left;vertical-align:top}'
+            . 'td form{display:inline}.male{font-size:.85rem;color:#5b665d}'
+            . '.listy{display:flex;gap:.8rem;flex-wrap:wrap;align-items:end;margin-bottom:1rem}.hladanie{display:flex;gap:.5rem;align-items:end;flex-wrap:wrap}'
+            . '.stav{font-size:.8rem;padding:.1rem .45rem;border-radius:4px;background:#e6e9e4;white-space:nowrap}'
+            . '.stav.zverejnene{background:#d5ead9;color:#1f4d2b}.stav.zmeny{background:#fbe8c8}.stav.ukazka{background:#e3e3f3}'
+            . 'form.editor{background:#fff;padding:1.2rem;border-radius:8px;display:grid;gap:.9rem}'
+            . '.pole{display:grid;gap:.25rem}.pole label{font-weight:600}.ma-chybu input,.ma-chybu textarea,.ma-chybu select{border:2px solid #9b1c1c}'
+            . 'textarea{width:100%;box-sizing:border-box;font-family:ui-monospace,Consolas,monospace;font-size:.9rem}'
+            . 'label.zaskrtnutie{display:flex;gap:.5rem;align-items:center}.tlacidla,.dalsie{display:flex;gap:.6rem;flex-wrap:wrap}'
+            . '.dalsie{margin-top:1rem}.nastroje{display:flex;gap:.3rem;flex-wrap:wrap}.nastroje button{padding:.2rem .6rem}'
+            . '.karty{display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:1rem}.karta{background:#fff;border-radius:8px;padding:1rem}'
+            . '@media (max-width:600px){td,th{display:block;border:0}tr{display:block;border-bottom:1px solid #ddd;padding:.4rem 0}thead{display:none}}'
+            . '</style>' . $js . '</head><body>' . $hlavicka . '<main><h1>' . self::e($titul) . '</h1>' . $obsah . '</main></body></html>';
     }
 
     public static function formPrihlasenie(string $cesta, string $csrf, string $email = ''): string

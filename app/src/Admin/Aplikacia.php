@@ -8,7 +8,7 @@ use DateTimeImmutable;
 use DomainException;
 
 /**
- * Smerovanie a akcie administrácie (krok 2: prihlásenie, obnova hesla, pozvánky, používatelia).
+ * Smerovanie a akcie administrácie (krok 2: prihlásenie, obnova hesla, pozvánky, používatelia; krok 5: Novinky v NovinkyAkcie).
  * Každá akcia má v AKCIE povolené metódy a oprávnenie (Roly::OPRAVNENIA); null = verejná.
  * Každý POST musí mať platný CSRF token. Používateľ sa pri každej požiadavke načíta z DB.
  */
@@ -47,6 +47,7 @@ final class Aplikacia
         private Posta $posta,
         private string $adminUrl,
         private Closure $teraz,
+        private ?NovinkyAkcie $novinky = null,
     ) {
         $this->cesta = self::cestaZUrl($adminUrl);
     }
@@ -60,10 +61,11 @@ final class Aplikacia
     public function spracuj(Poziadavka $p): Odpoved
     {
         $akcia = $p->akcia() === '' ? 'prehlad' : $p->akcia();
-        if (!isset(self::AKCIE[$akcia])) {
+        $definicia = self::AKCIE[$akcia] ?? ($this->novinky !== null ? (NovinkyAkcie::AKCIE[$akcia] ?? null) : null);
+        if ($definicia === null) {
             return $this->stranka('Stránka neexistuje', '<p><a href="' . Sablony::e($this->cesta) . '">Späť</a></p>', null, 404);
         }
-        [$metody, $opravnenie] = self::AKCIE[$akcia];
+        [$metody, $opravnenie] = $definicia;
         if (!in_array($p->metoda, $metody, true)) {
             $o = $this->stranka('Nepovolená metóda', '', null, 405);
             $o->hlavicky['Allow'] = implode(', ', $metody);
@@ -82,6 +84,10 @@ final class Aplikacia
             if (!Roly::smie((string) $ja['rola'], $opravnenie)) {
                 return $this->stranka('Prístup zamietnutý', '<p>Na túto časť nemáte oprávnenie.</p>', $ja, 403);
             }
+        }
+
+        if (isset(NovinkyAkcie::AKCIE[$akcia]) && $this->novinky !== null && $ja !== null) {
+            return $this->novinky->spracuj($akcia, $p, $ja);
         }
 
         return match ($akcia) {
@@ -121,8 +127,19 @@ final class Aplikacia
     /** @param array<string, mixed>|null $ja */
     private function prehlad(?array $ja): Odpoved
     {
-        $obsah = Sablony::sprava($this->relacia->vezmiSpravu())
-            . '<p>Ste prihlásený do administrácie webu Čergovrun. Ďalšie časti (Novinky, Fotky, Stránky) pribudnú.</p>';
+        $obsah = Sablony::flash($this->relacia->vezmiSpravu()) . '<div class="karty">';
+        if ($this->novinky !== null && $ja !== null && Roly::smie((string) $ja['rola'], 'novinky')) {
+            $n = $this->novinky->pocty();
+            $obsah .= '<div class="karta"><h2>Novinky</h2><p>' . $n['zverejnene'] . ' zverejnených, ' . $n['koncept'] . ' konceptov'
+                . ($n['zmeny'] > 0 ? ', ' . $n['zmeny'] . ' s neuverejnenými zmenami' : '') . '.</p><p><a class="tlacidlo hlavne" href="'
+                . Sablony::e($this->cesta) . '?a=novinka">+ Nový článok</a> <a class="tlacidlo" href="' . Sablony::e($this->cesta)
+                . '?a=novinky">Všetky články</a></p></div>';
+        }
+        if ($ja !== null && Roly::smie((string) $ja['rola'], 'pouzivatelia')) {
+            $obsah .= '<div class="karta"><h2>Používatelia</h2><p>Pozvánky, roly a blokovanie účtov.</p><p><a class="tlacidlo" href="'
+                . Sablony::e($this->cesta) . '?a=pouzivatelia">Spravovať</a></p></div>';
+        }
+        $obsah .= '</div><p class="male">Fotky, súbory, preteky a stránky pribudnú v ďalších krokoch.</p>';
         return $this->stranka('Prehľad', $obsah, $ja);
     }
 
@@ -346,6 +363,7 @@ final class Aplikacia
     /** @param array<string, mixed>|null $ja */
     private function stranka(string $titul, string $obsah, ?array $ja = null, int $status = 200): Odpoved
     {
-        return new Odpoved($status, Sablony::stranka($titul, $obsah, $this->cesta, $this->relacia->csrfToken(), $ja));
+        $sekcia = match ($titul) { 'Prehľad' => '', 'Používatelia' => 'pouzivatelia', default => '-' };
+        return new Odpoved($status, Sablony::stranka($titul, $obsah, $this->cesta, $this->relacia->csrfToken(), $ja, $sekcia));
     }
 }

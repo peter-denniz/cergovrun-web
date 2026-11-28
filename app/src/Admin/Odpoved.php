@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Cergovrun\Admin;
 
-/** HTTP odpoveď s bezpečnostnými hlavičkami (bez skriptov, bez rámcov, bez Referer – v adresách sú tokeny). */
+/** HTTP odpoveď s bezpečnostnými hlavičkami (skripty len z vlastnej adresy, bez rámcov, bez Referer – v adresách sú tokeny). */
 final class Odpoved
 {
     public const HLAVICKY = [
@@ -12,7 +12,7 @@ final class Odpoved
         'X-Content-Type-Options' => 'nosniff',
         'X-Frame-Options' => 'DENY',
         'Referrer-Policy' => 'no-referrer',
-        'Content-Security-Policy' => "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self';"
+        'Content-Security-Policy' => "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self';"
             . " frame-ancestors 'none'; base-uri 'none'",
     ];
 
