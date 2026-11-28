@@ -48,7 +48,7 @@ final class MigracieTest extends TestCase
     {
         $nove = (new Migracie($this->db, Migracie::predvolenyPriecinok()))->spusti();
 
-        self::assertSame(['0001_adm_pouzivatelia.sql', '0002_vyz_tabulky.sql', '0003_adm_prihlasenie.sql', '0004_adm_obsah.sql', '0005_adm_obsah_koncept.sql', '0006_adm_media.sql'], $nove);
+        self::assertSame(['0001_adm_pouzivatelia.sql', '0002_vyz_tabulky.sql', '0003_adm_prihlasenie.sql', '0004_adm_obsah.sql', '0005_adm_obsah_koncept.sql', '0006_adm_media.sql', '0007_adm_obsah_koncept_en.sql'], $nove);
         self::assertSame(
             ['adm_media', 'adm_migracie', 'adm_nastavenia', 'adm_obsah', 'adm_pouzivatelia', 'adm_prihlasenia', 'adm_stranky', 'adm_tokeny',
                 'vyz_limity', 'vyz_sportovci', 'vyz_vyzva', 'vyz_zaznamy'],
@@ -57,7 +57,7 @@ final class MigracieTest extends TestCase
         foreach ($this->tabulky() as $t) {
             self::assertSame(['InnoDB', 'utf8mb4_unicode_ci'], $this->engineACollation($t), $t);
         }
-        self::assertSame(6, (int) $this->db->query('SELECT COUNT(*) FROM adm_migracie')->fetchColumn());
+        self::assertSame(7, (int) $this->db->query('SELECT COUNT(*) FROM adm_migracie')->fetchColumn());
         self::assertSame(1, (int) $this->db->query('SELECT COUNT(*) FROM vyz_vyzva')->fetchColumn());
     }
 

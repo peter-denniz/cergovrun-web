@@ -9,6 +9,7 @@ use Cergovrun\Media\Kniznica;
 use Cergovrun\Media\Spracovanie;
 use Cergovrun\Obsah\Galeria;
 use Cergovrun\Obsah\Novinky;
+use Cergovrun\Obsah\Preteky;
 use Cergovrun\Obsah\Zverejnenie;
 use Cergovrun\Prostredie;
 use RuntimeException;
@@ -61,6 +62,7 @@ final class Web
                 $adminUrl,
                 $media,
             );
+            $preteky = new PretekyAkcie(new Preteky($db, $teraz), $zverejnenie, $zdroj, $relacia, $cesta, $adresaNahladu, $media);
             $app = new Aplikacia(
                 $pouzivatelia,
                 new Prihlasenie($pouzivatelia, new Blokovanie($db, $teraz), $kluc, $teraz),
@@ -71,6 +73,7 @@ final class Web
                 $teraz,
                 $novinky,
                 $media,
+                $preteky,
             );
             $metoda = (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET');
             if ($metoda === 'POST' && $_POST === [] && $_FILES === [] && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {

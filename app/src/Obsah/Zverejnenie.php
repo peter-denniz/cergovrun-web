@@ -98,13 +98,13 @@ final class Zverejnenie
      * Zostaví náhľad s pracovnou verziou položky $id. Vráti id náhľadu (32 hex), súbory sú v priecinokNahladu().
      * @param string $adresaNahladu absolútna adresa, pod ktorou sa náhľad zobrazí: <adresa><id>/<priečinok webu>/
      */
-    public function nahlad(int $id, string $pracovna, string $adresaNahladu): string
+    public function nahlad(int $id, string $pracovna, string $adresaNahladu, ?string $pracovnaEn = null): string
     {
         $this->upratNahlady();
         $pid = bin2hex(random_bytes(16));
         $data = $this->docasny('nahlad-data');
         try {
-            $this->exportuj($data, [$id => $pracovna]);
+            $this->exportuj($data, [$id => $pracovna], $pracovnaEn === null ? [] : [$id => $pracovnaEn]);
             $generator = new Generator($this->zdroj, $data);
             $stranky = $generator->stranky();
             $weby = $this->weby();
@@ -150,10 +150,13 @@ final class Zverejnenie
         return $this->media === null ? [] : ['klub' => $this->media->suboryNaWeb()];
     }
 
-    /** @param array<int, string> $navyse */
-    private function exportuj(string $priecinok, array $navyse): void
+    /**
+     * @param array<int, string> $navyse
+     * @param array<int, string> $navyseEn
+     */
+    private function exportuj(string $priecinok, array $navyse, array $navyseEn = []): void
     {
-        $vysledok = (new Export($this->db))->spusti($priecinok, false, $navyse);
+        $vysledok = (new Export($this->db))->spusti($priecinok, false, $navyse, $navyseEn);
         $chyba = array_keys(array_filter($vysledok, static fn (?int $n): bool => $n === null));
         if ($chyba !== []) {
             throw new RuntimeException('V databáze chýba obsah pre ' . implode(', ', $chyba)

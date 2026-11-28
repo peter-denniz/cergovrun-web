@@ -1,5 +1,5 @@
 {
- "_popis": "Z čoho nastroje/zostav.py skladá weby. Kľúč = kľúč vo weby.json. priecinok = priečinok v dist/ (naň ukáže subdoména), nahlad = port pre nastroje/nahlad.py, subory = obsahové priečinky skopírované navyše, obrazok = náhľad pri zdieľaní (og:image) ako 'web cesta' (napr. 'klub galeria/x.jpg'), stránka ho môže prepísať. Stránka: vystup = cesta v hotovom webe, titul, popis = meta description a og:description, sablona/css/js = súbory v stranky/, rozsah = id obalu stránky, pod ktorý sa uzavrie jej CSS, chyba = stránka 404 (base od koreňa webu, noindex, .htaccess pre Apache).",
+ "_popis": "Z čoho nastroje/zostav.py skladá weby. Kľúč = kľúč vo weby.json. priecinok = priečinok v dist/ (naň ukáže subdoména), nahlad = port pre nastroje/nahlad.py, subory = obsahové priečinky skopírované navyše, obrazok = náhľad pri zdieľaní (og:image) ako 'web cesta' (napr. 'klub galeria/x.jpg'), stránka ho môže prepísať. Stránka: vystup = cesta v hotovom webe, titul, popis = meta description a og:description, sablona/css/js = súbory v stranky/, rozsah = id obalu stránky, pod ktorý sa uzavrie jej CSS, chyba = stránka 404 (base od koreňa webu, noindex, .htaccess pre Apache). en = anglická stránka webu (len PHP generátor, zostav.py kľúč ignoruje): vznikne, keď sú v dátach EN texty preteku s rovnakým slugom ako kľúč webu; data = súbory data/<meno>.json zlúčené s EN a vložené do stránky.",
  "klub": {
   "priecinok": "cergovrun.sk",
   "nahlad": 8000,
@@ -21,7 +21,8 @@
   "stranky": [
    {"vystup": "index.html", "titul": "Beh hrebeňom Čergova · Čergovrun", "popis": "Beh hrebeňom Čergova: horský beh po hrebeni pohoria Čergov. Trať, propozície, harmonogram, výsledky a traťové rekordy.", "sablona": "pretek/pretek.html", "css": ["pretek/pretek.css"], "rozsah": "v-pretek", "js": ["pretek/pretek.js"]},
    {"vystup": "404.html", "titul": "Stránka sa nenašla · Čergovrun", "popis": "Stránka sa nenašla.", "sablona": "404.html", "chyba": true}
-  ]
+  ],
+  "en": {"vystup": "en/index.html", "titul": "Beh hrebeňom Čergova (Ridge Run of Čergov) · Čergovrun", "popis": "Beh hrebeňom Čergova (Ridge Run of Čergov): a mountain race along the ridge of the Čergov mountains. Course, rules, schedule, results and course records.", "sablona": "pretek/pretek.html", "css": ["pretek/pretek.css"], "rozsah": "v-pretek", "js": ["pretek/pretek.js"], "data": ["preteky"]}
  },
  "umirak": {
   "priecinok": "cergovskyumirak.cergovrun.sk",

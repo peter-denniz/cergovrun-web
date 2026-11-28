@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace Cergovrun\Generator;
 
+use Cergovrun\Obsah\Preklad;
+use Cergovrun\Obsah\Typy;
 use RuntimeException;
 use Throwable;
 
@@ -71,6 +73,11 @@ final class Generator
         foreach ($s['js'] ?? [] as $j) {
             $skripty .= "<script src=\"stranky/{$j}\"></script>\n";
         }
+        $en = ($s['jazyk'] ?? '') === 'en';
+        $vlozene = '';
+        foreach ($en ? ($s['data'] ?? []) : [] as $meno) {
+            $vlozene .= $this->vlozeneData((string) $meno);
+        }
         $hodnoty = [
             'web' => $web,
             'titul' => Py::escape((string) self::povinne($s, 'titul')),
@@ -80,11 +87,56 @@ final class Generator
             'obrazok' => Py::pravda($obrazok) ? Py::escape(Sablona::absolutna($weby, (string) $obrazok)) : '',
             'base' => $base,
             'css' => $css,
-            'obsah' => Sablona::dopln($obsah, [], $weby),
+            'obsah' => Sablona::dopln($obsah, [], $weby) . $vlozene,
             'weby' => $webyJson,
             'skripty' => $skripty,
         ];
-        return Sablona::dopln($ram, $hodnoty, $weby);
+        $html = Sablona::dopln($ram, $hodnoty, $weby);
+        // Anglická stránka (len PHP generátor, krok 7): jazyk dokumentu a og:locale; texty menu a pätičky rámu sú krok 11
+        return $en ? strtr($html, ['<html lang="sk"' => '<html lang="en"', 'content="sk_SK"' => 'content="en_US"']) : $html;
+    }
+
+    /**
+     * Anglické texty pretekov z `preteky.en.json` v dátach ([] ak ich niet). Zoznam {slug, …anglické polia}.
+     * @return list<array<string, mixed>>
+     */
+    public function enPreteky(): array
+    {
+        $cesta = $this->zdrojDat . '/' . Typy::EN_PRETEKY;
+        if (!is_file($cesta)) {
+            return [];
+        }
+        $en = Py::citajJson($cesta);
+        return is_array($en) ? array_values(array_filter($en, 'is_array')) : [];
+    }
+
+    /** Stránka webu $web má anglickú verziu, keď sú v dátach EN texty pre pretek s rovnakým slugom ako kľúč webu. */
+    private function maEn(string $web): bool
+    {
+        foreach ($this->enPreteky() as $e) {
+            if (($e['slug'] ?? null) === $web) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * `<script type="application/json" id="data-<meno>">` so zlúčenými SK + EN dátami; obsah.js ho použije namiesto
+     * načítania data/<meno>.json. Znaky < > & sa v JSON zapíšu ako \uXXXX, takže sa nedá ukončiť značka script.
+     */
+    private function vlozeneData(string $meno): string
+    {
+        if (!preg_match('/^[a-z]+$/D', $meno)) {
+            throw new RuntimeException("Neplatné meno dát {$meno}");
+        }
+        $data = Py::citajJson($this->zdrojDat . '/' . $meno . '.json');
+        if ($meno === 'preteky' && is_array($data)) {
+            $data = Preklad::zlucPreteky($data, $this->enPreteky());
+        }
+        $json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP
+            | JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR);
+        return "<script type=\"application/json\" id=\"data-{$meno}\">{$json}</script>\n";
     }
 
     /**
@@ -111,11 +163,15 @@ final class Generator
             $von = Subory::cesta($ciel, (string) self::povinne($conf, 'priecinok'));
             Subory::zmaz($von);
             Subory::kopiruj($this->zdroj . '/spolocne', $von . '/spolocne', ['ram.html']);
-            Subory::kopiruj($this->zdrojDat, $von . '/data', ['README.md']);
+            Subory::kopiruj($this->zdrojDat, $von . '/data', ['README.md', Typy::EN_PRETEKY]);
             foreach ($conf['subory'] ?? [] as $p) {
                 Subory::kopiruj(Subory::cesta($this->zdroj, $p), Subory::cesta($von, $p));
             }
-            foreach (self::povinne($conf, 'stranky') as $s) {
+            $stranky = self::povinne($conf, 'stranky');
+            if (isset($conf['en']) && $this->maEn($web)) {
+                $stranky[] = ['jazyk' => 'en'] + $conf['en']; // len PHP generátor; zostav.py kľúč `en` ignoruje
+            }
+            foreach ($stranky as $s) {
                 foreach ($s['css'] ?? [] as $c) {
                     $css = Py::citajText($this->zdroj . '/stranky/' . $c);
                     if (Py::pravda($s['rozsah'] ?? null)) {

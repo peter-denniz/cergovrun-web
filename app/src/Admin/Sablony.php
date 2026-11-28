@@ -44,6 +44,7 @@ final class Sablony
         'fotky' => ['Fotky', 'fotky'],
         'galeria' => ['Galéria', 'fotky'],
         'subory' => ['Súbory', 'subory'],
+        'preteky' => ['Preteky', 'preteky'],
         'pouzivatelia' => ['Používatelia', 'pouzivatelia'],
     ];
 
@@ -99,6 +100,12 @@ final class Sablony
             . 'label.zaskrtnutie{display:flex;gap:.5rem;align-items:center}.tlacidla,.dalsie{display:flex;gap:.6rem;flex-wrap:wrap}'
             . '.dalsie{margin-top:1rem}.nastroje{display:flex;gap:.3rem;flex-wrap:wrap}.nastroje button{padding:.2rem .6rem}'
             . '.karty{display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:1rem}.karta{background:#fff;border-radius:8px;padding:1rem}'
+            . 'fieldset{border:1px solid #c9d1ca;border-radius:6px;padding:.7rem;display:grid;gap:.7rem;min-width:0}legend{font-weight:600;padding:0 .4rem}'
+            . '.riadok{display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:.4rem;border-bottom:1px solid #e3e6e1;padding:.4rem 0;align-items:end}'
+            . '.riadok label{font-size:.85rem;min-width:0}.riadok input{width:100%;box-sizing:border-box}.riadok label.en{background:#eef3fb;padding:.15rem;border-radius:4px}'
+            . '.dvojica{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}.dvojica textarea,.dvojica input{width:100%;box-sizing:border-box}'
+            . '.pole input[type=text],.pole input[type=url],.pole input[type=date]{width:100%;box-sizing:border-box}'
+            . '@media (max-width:600px){.dvojica{grid-template-columns:1fr}}'
             . '@media (max-width:600px){td,th{display:block;border:0}tr{display:block;border-bottom:1px solid #ddd;padding:.4rem 0}thead{display:none}}'
             . '</style>' . $js . '</head><body>' . $hlavicka . '<main><h1>' . self::e($titul) . '</h1>' . $obsah . '</main></body></html>';
     }

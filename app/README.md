@@ -137,6 +137,21 @@ Kód: `app/src/Media/` `Rozmery` (rozmery variantov), `Spracovanie` (kontrola ty
 (`adm_media` + úložisko); `app/src/Obsah/Galeria.php`; `app/src/Admin/` `MediaAkcie`, `SablonyMedia`;
 `Web::nahrateSubory` (z `$_FILES`, len `is_uploaded_file`).
 
+### Preteky a anglická verzia (krok 7)
+Potrebné: `app\migruj.php` (migrácia `0007`), importované `data/*.json` a admin (rola `admin` a vyššia; redaktor Pretekov nevidí).
+- `http://127.0.0.1:8080/admin/` → **Preteky**: zoznam dvoch pretekov a editor (základné polia, zoznamy čísel, občerstvovačiek,
+  propozícií, harmonogramu, dopravy, organizátorov, traťové rekordy, archív ročníkov). **Uložiť koncept** / **Náhľad** / **Zverejniť**;
+  úprava zverejneného preteku je koncept, kým ju niekto nezverejní (ako pri článku), **Zahodiť neuverejnené zmeny** ju vráti.
+  Texty smú byť len čisté (bez `< >` a HTML entít), adresy len `http(s)://`, GPX aj zo súborov knižnice (Súbory).
+- **Beh hrebeňom Čergova** má vedľa každého poľa a riadka aj anglický vstup (EN). Prázdny EN vstup = na anglickej stránke sa ukáže slovenský
+  text. Anglická stránka `…/en/` sa vygeneruje pri zverejnení, keď je vyplnený aspoň jeden EN text (inak `/en/` nevznikne a web je
+  bajtovo ako bez EN). Čergovský umirak EN verziu nemá. Anglické pevné texty stránky sú v slovníku `TEXT_EN` v `stranky/pretek/pretek.js`.
+- Prvky formulára: `admin/riadky.js` (tlačidlo „Pridať riadok“). Lokálny server ho vydáva na `/admin/riadky.js`.
+
+Kód: `app/src/Obsah/` `Pretek` (formulár ↔ objekt, kontroly), `Preteky` (DB, koncept, verzia), `Preklad` (výber EN textu so zálohou SK,
+`zluc`/`zlucPreteky`); `Export` zapisuje `preteky.en.json` (len ak EN existuje), `Generator` z neho zloží `en/index.html`
+(`stranky.json` → web → `en`, `data`); `app/src/Admin/` `PretekyAkcie`, `SablonaPreteku`. `zostav.py` EN nepozná a kľúč `en` ignoruje.
+
 Testy (DB `cergovrun_test` sa pri každom teste **zmaže a vytvorí nanovo**; iné nastavenie v kópii `vyvoj\phpunit.xml`):
 ```powershell
 & "$t\php\php.exe" vyvoj\vendor\bin\phpunit -c vyvoj

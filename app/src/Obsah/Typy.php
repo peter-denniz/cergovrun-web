@@ -19,6 +19,12 @@ final class Typy
         'trate.json' => ['typ' => 'trat', 'tvar' => 'mapa', 'rozlozenie' => Formatovac::TRATE, 'kluc' => ''],
     ];
 
+    /**
+     * Anglické texty pretekov (krok 7): zoznam {slug, …anglické polia}. Export ho zapíše len vtedy, keď nejaký pretek
+     * má EN text; generátor ho nekopíruje do webov (zlúči ho do stránky /en/), takže bez EN je výstup nezmenený.
+     */
+    public const EN_PRETEKY = 'preteky.en.json';
+
     /** Kľúč v adm_nastavenia pre poznámku `_popis` na začiatku trate.json. */
     public const NASTAVENIE_TRATE_POPIS = 'trate._popis';
 }

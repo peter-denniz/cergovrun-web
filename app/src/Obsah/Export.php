@@ -19,10 +19,12 @@ final class Export
 
     /**
      * $navyse: [id => data] položky, ktoré sa pridajú bez ohľadu na stav, s týmto obsahom (náhľad konceptu, krok 5).
+     * $navyseEn: [id => EN data] anglická pracovná verzia preteku z $navyse (náhľad).
      * @param array<int, string> $navyse
+     * @param array<int, string> $navyseEn
      * @return array<string, int|null> počet položiek podľa súboru; null = súbor sa nezapísal (typ nemá riadky)
      */
-    public function spusti(string $priecinok, bool $aj_koncepty = false, array $navyse = []): array
+    public function spusti(string $priecinok, bool $aj_koncepty = false, array $navyse = [], array $navyseEn = []): array
     {
         if (!is_dir($priecinok) && !mkdir($priecinok, 0775, true) && !is_dir($priecinok)) {
             throw new RuntimeException("Nepodarilo sa vytvoriť priečinok {$priecinok}");
@@ -34,6 +36,8 @@ final class Export
             $text = $this->text($def, $riadky);
             $subory[$nazov] = [$text, count($riadky)];
         }
+        $en = $this->enPreteky($aj_koncepty, $navyse, $navyseEn);
+        $enCesta = rtrim($priecinok, '\\/') . DIRECTORY_SEPARATOR . Typy::EN_PRETEKY;
         $vysledok = [];
         foreach ($subory as $nazov => [$text, $pocet]) {
             if ($text === null) {
@@ -43,7 +47,39 @@ final class Export
             $this->zapis(rtrim($priecinok, '\\/') . DIRECTORY_SEPARATOR . $nazov, $text);
             $vysledok[$nazov] = $pocet;
         }
+        if ($en === []) {
+            if (is_file($enCesta)) {
+                unlink($enCesta); // zostatok z predošlého exportu do rovnakého priečinka
+            }
+        } else {
+            $this->zapis($enCesta, Formatovac::subor($en, Formatovac::ENTITY));
+        }
         return $vysledok;
+    }
+
+    /**
+     * Anglické texty pretekov: [{slug, …}] len pre preteky, ktoré ich majú (prázdny objekt = bez EN).
+     * @param array<int, string> $navyse
+     * @param array<int, string> $navyseEn
+     * @return list<array<string, mixed>>
+     */
+    private function enPreteky(bool $aj_koncepty, array $navyse, array $navyseEn): array
+    {
+        $ids = array_map('intval', array_keys($navyse));
+        $podmienka = $aj_koncepty ? '' : " AND (stav = 'zverejnene'"
+            . ($ids === [] ? '' : ' OR id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')') . ')';
+        $dotaz = $this->db->prepare("SELECT id, kluc, data_en FROM adm_obsah WHERE typ = 'pretek'{$podmienka} ORDER BY poradie, id");
+        $dotaz->execute($aj_koncepty ? [] : $ids);
+        $von = [];
+        foreach ($dotaz->fetchAll() as $r) {
+            $id = (int) $r['id'];
+            $text = array_key_exists($id, $navyseEn) ? $navyseEn[$id] : $r['data_en'];
+            $en = is_string($text) && $text !== '' ? Formatovac::nacitaj($text) : null;
+            if (is_array($en) && $en !== []) {
+                $von[] = ['slug' => (string) $r['kluc']] + $en;
+            }
+        }
+        return $von;
     }
 
     /**
