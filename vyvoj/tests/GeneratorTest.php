@@ -146,6 +146,52 @@ final class GeneratorTest extends DbTestCase
         self::assertCount(1, $najdene, 'nový pretek je v podpriečinku webu klubu');
     }
 
+    /**
+     * Prepisy textov stránok (data/texty.json, Stránky v administrácii): zostav.py a PHP generátor dajú bajtovo to isté
+     * vo všetkých režimoch aj s upravenými textami, titulkom, popisom, obrázkom a HTML poľom; texty.json sa na web nekopíruje.
+     * @param list<string> $prepinace
+     */
+    #[DataProvider('rezimy')]
+    public function testZhodaSPrepismiTextov(array $prepinace): void
+    {
+        $zdroj = $this->zdrojSTextami();
+        $python = $this->python([...$prepinace, '--zdroj', $zdroj]);
+        $php = $this->novyPriecinok();
+        $this->php(new Generator($zdroj), $php, $prepinace);
+        $this->porovnaj($python, $php);
+        $index = (string) file_get_contents((glob($php . '/cergovrun.sk/index.html') ?: glob($php . '/*/index.html'))[0]);
+        self::assertStringContainsString('Úvod &lt;nový&gt; &amp; &#x27;spol.&#x27;', $index);
+        self::assertStringContainsString('<span class="lab">Nový štítok&nbsp;1</span>', $index);
+        self::assertStringContainsString('<p>Nový <b>text</b> pod logom</p>', $index);
+        self::assertStringNotContainsString('Bežecký klub · Čergovské pohorie', $index);
+        self::assertStringContainsString('<h2>Preteky</h2>', $index, 'neupravené pole ostáva predvolené');
+        self::assertCount(0, glob($php . '/*/data/texty.json') ?: [], 'prepisy sa na web nekopírujú');
+    }
+
+    /** Kópia šablón a dát repa s data/texty.json (prepisy textov stránok). */
+    private function zdrojSTextami(): string
+    {
+        $zdroj = $this->novyPriecinok();
+        foreach (['spolocne', 'stranky', 'data', 'galeria'] as $p) {
+            Subory::kopiruj("{$this->koren}/{$p}", "{$zdroj}/{$p}");
+        }
+        foreach (['weby.json', 'weby.netlify.json'] as $p) {
+            copy("{$this->koren}/{$p}", "{$zdroj}/{$p}");
+        }
+        $texty = [
+            'klub' => [
+                'index.html' => ['titul' => "Úvod <nový> & 'spol.'", 'popis' => 'Nový popis "úvodu"', 'obrazok' => 'galeria/bezec-listie.jpg',
+                    'hero_stitok' => "Nový štítok\u{A0}1", 'hero_text' => 'Nový <b>text</b> pod logom', 'novinky_odkaz' => ''],
+                '404.html' => ['text' => 'Nenašlo sa <nič>.'],
+                'klub/index.html' => ['dane_krok2' => 'IČO je:'],
+            ],
+            'hreben' => ['index.html' => ['titul' => 'Beh nový'], '404.html' => ['nadpis' => 'Hrebeň sa stratil']],
+            'neexistujuci-web' => ['index.html' => ['titul' => 'nič']],
+        ];
+        file_put_contents("{$zdroj}/data/texty.json", json_encode($texty, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        return $zdroj;
+    }
+
     public function testNovyPretekVPodpriecinkuKlubu(): void
     {
         $zdroj = $this->zdrojSPretekom('jarny-beh');

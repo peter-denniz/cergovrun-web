@@ -37,6 +37,13 @@ final class Export
             $subory[$nazov] = [$text, count($riadky)];
         }
         $en = $this->enPreteky($aj_koncepty, $navyse, $navyseEn);
+        [$texty, $klubPrepis] = Stranky::export($this->db, $navyse);
+        if ($klubPrepis !== [] && ($subory['klub.json'][0] ?? null) !== null) {
+            $klub = Formatovac::nacitaj($subory['klub.json'][0]);
+            if (is_array($klub)) {
+                $subory['klub.json'][0] = Formatovac::subor(array_replace_recursive($klub, $klubPrepis), Formatovac::OBJEKT);
+            }
+        }
         $enCesta = rtrim($priecinok, '\\/') . DIRECTORY_SEPARATOR . Typy::EN_PRETEKY;
         $vysledok = [];
         foreach ($subory as $nazov => [$text, $pocet]) {
@@ -53,6 +60,16 @@ final class Export
             }
         } else {
             $this->zapis($enCesta, Formatovac::subor($en, Formatovac::ENTITY));
+        }
+        // Texty stránok (Stránky): prepisy polí z data/klub.json sa vložia do klub.json, ostatné idú do texty.json
+        $textyCesta = rtrim($priecinok, '\\/') . DIRECTORY_SEPARATOR . Typy::TEXTY;
+        if ($texty === []) {
+            if (is_file($textyCesta)) {
+                unlink($textyCesta);
+            }
+        } else {
+            $this->zapis($textyCesta, json_encode($texty, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+                | JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR) . "\n");
         }
         // Menu a pätička z Vzhľadu webu (krok 11): súbor len keď je niečo nastavené
         $nastavenia = Nastavenia::pre($this->db);

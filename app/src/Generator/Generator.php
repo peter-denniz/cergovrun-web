@@ -21,6 +21,8 @@ final class Generator
     private readonly string $zdrojDat;
     /** @var array<string, mixed>|null */
     private ?array $nastavenia = null;
+    /** @var array<string, mixed>|null */
+    private ?array $texty = null;
 
     public function __construct(private readonly string $zdroj, ?string $zdrojDat = null)
     {
@@ -63,6 +65,9 @@ final class Generator
             $obsah = Vzhlad::sekcie($obsah, $sekcie);
         }
         $adresa = (string) self::povinne(self::povinne($weby, $web), 'adresa');
+        // Texty stránok z administrácie (stranky/polia.json + texty.json v dátach): bez prepisov platia predvolené,
+        // takže výstup ostáva bajtovo ako zo zostav.py
+        $prepis = Texty::prepis($this->texty(), $web, $vystup);
         if (Py::pravda($s['chyba'] ?? null)) {
             // stránku chyby server vráti na ľubovoľnej adrese, preto relatívne cesty berie od koreňa webu
             $cesta = Py::urlsplit($adresa)['path'];
@@ -72,6 +77,9 @@ final class Generator
             $base = $hlbka ? '<base href="' . str_repeat('../', $hlbka) . "\">\n" : '';
         }
         $obrazok = array_key_exists('obrazok', $s) ? $s['obrazok'] : $obrazok;
+        if (Py::pravda($prepis['obrazok'] ?? null)) {
+            $obrazok = 'klub ' . $prepis['obrazok']; // knižnica médií a galéria sú na webe klubu
+        }
         $css = '';
         foreach ($s['css'] ?? [] as $c) {
             $css .= "<link rel=\"stylesheet\" href=\"stranky/{$c}\">\n";
@@ -87,14 +95,14 @@ final class Generator
         }
         $hodnoty = [
             'web' => $web,
-            'titul' => Py::escape((string) self::povinne($s, 'titul')),
-            'popis' => Py::escape((string) self::povinne($s, 'popis')),
+            'titul' => Py::escape(Texty::hodnota($prepis, 'titul', (string) self::povinne($s, 'titul'))),
+            'popis' => Py::escape(Texty::hodnota($prepis, 'popis', (string) self::povinne($s, 'popis'))),
             'hlava' => Py::pravda($s['chyba'] ?? null) ? "<meta name=\"robots\" content=\"noindex\">\n" : '',
             'adresa' => Py::escape($adresa . Py::regex('~(^|/)index\.html$~', '$1', $vystup)),
             'obrazok' => Py::pravda($obrazok) ? Py::escape(Sablona::absolutna($weby, (string) $obrazok)) : '',
             'base' => $base,
             'css' => $css,
-            'obsah' => Sablona::dopln($obsah, [], $weby) . $vlozene,
+            'obsah' => Sablona::dopln($obsah, Texty::sablona($this->polia(), (string) $s['sablona'], $prepis), $weby) . $vlozene,
             'weby' => $webyJson,
             'skripty' => $skripty,
         ];
@@ -138,6 +146,27 @@ final class Generator
             $this->nastavenia = is_array($data) ? $data : [];
         }
         return $this->nastavenia;
+    }
+
+    /**
+     * Prepisy textov stránok z administrácie (`texty.json` v dátach: {web: {vystup: {pole: hodnota}}}; [] ak ich niet).
+     * @return array<string, mixed>
+     */
+    public function texty(): array
+    {
+        if ($this->texty === null) {
+            $cesta = $this->zdrojDat . '/' . Typy::TEXTY;
+            $data = is_file($cesta) ? Py::citajJson($cesta) : [];
+            $this->texty = is_array($data) ? $data : [];
+        }
+        return $this->texty;
+    }
+
+    /** Definícia polí stránok (`stranky/polia.json`). @return array<string, mixed> */
+    public function polia(): array
+    {
+        $data = Py::citajJson($this->zdroj . '/stranky/polia.json');
+        return is_array($data) ? $data : [];
     }
 
     /**
@@ -247,7 +276,7 @@ final class Generator
             }
             Subory::zmaz($von);
             Subory::kopiruj($this->zdroj . '/spolocne', $von . '/spolocne', ['ram.html']);
-            Subory::kopiruj($this->zdrojDat, $von . '/data', ['README.md', Typy::EN_PRETEKY, Typy::NASTAVENIA, Typy::VYZVA]);
+            Subory::kopiruj($this->zdrojDat, $von . '/data', ['README.md', Typy::EN_PRETEKY, Typy::NASTAVENIA, Typy::VYZVA, Typy::TEXTY]);
             foreach ($conf['subory'] ?? [] as $p) {
                 Subory::kopiruj(Subory::cesta($this->zdroj, $p), Subory::cesta($von, $p));
             }

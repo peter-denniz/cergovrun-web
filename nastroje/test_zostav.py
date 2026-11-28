@@ -190,6 +190,58 @@ def zdroj_s_pretekom(koren: Path, slug="jarny-beh", trasa="umirak") -> Path:
     return koren
 
 
+class TestTextyStranok(unittest.TestCase):
+    """Texty stránok z administrácie: stranky/polia.json (predvolené) a data/texty.json (prepisy)."""
+
+    def test_polia_a_znacky_sedia(self):
+        polia = zostav.nacitaj(zostav.KOREN / "stranky" / "polia.json")
+        for sablona, d in polia["sablony"].items():
+            text = (zostav.KOREN / "stranky" / sablona).read_text(encoding="utf-8")
+            self.assertEqual(sorted(re.findall(r"\{\{t ([a-z0-9_]+)\}\}", text)), sorted(p["id"] for p in d["polia"]), sablona)
+
+    def test_bez_prepisov_je_vystup_ako_predvolene_texty(self):
+        with tempfile.TemporaryDirectory() as d:
+            zdroj = zdroj_s_pretekom(Path(d) / "zdroj")
+            (zdroj / "data" / "texty.json").write_text("{}", encoding="utf-8")
+            hotove = zostav.zostav(Path(d) / "von", zdroj=zdroj)
+            text = (hotove["klub"] / "index.html").read_text(encoding="utf-8")
+            self.assertIn('<span class="lab">Bežecký klub · Čergovské pohorie</span>', text)
+            self.assertIn("<p>Najlepšie pobehanie v širokom okolí. Veľa kopcov, lúk a výhľadov. Jednoducho <b>Čergov</b></p>", text)
+            self.assertNotIn("{{", text)
+            self.assertFalse((hotove["klub"] / "data" / "texty.json").exists())
+
+    def test_prepis_textu_titulku_a_obrazka(self):
+        with tempfile.TemporaryDirectory() as d:
+            zdroj = zdroj_s_pretekom(Path(d) / "zdroj")
+            texty = {"klub": {"index.html": {"titul": "Úvod <nový> & 'x'", "obrazok": "galeria/bezec-listie.jpg",
+                                             "hero_stitok": "Nový štítok", "hero_text": "Text <b>tučne</b>", "preteky_nadpis": ""},
+                              "404.html": {"nadpis": "Stratený"}},
+                     "hreben": {"index.html": {"popis": "Nový popis"}, "404.html": {"nadpis": 5}},
+                     "cudzí web": {"index.html": {"titul": "nič"}}}
+            (zdroj / "data" / "texty.json").write_text(json.dumps(texty, ensure_ascii=False), encoding="utf-8")
+            hotove = zostav.zostav(Path(d) / "von", zdroj=zdroj)
+            text = (hotove["klub"] / "index.html").read_text(encoding="utf-8")
+            self.assertIn("<title>Úvod &lt;nový&gt; &amp; &#x27;x&#x27;</title>", text)
+            self.assertIn('<span class="lab">Nový&nbsp;štítok</span>', text)
+            self.assertIn("<p>Text <b>tučne</b></p>", text)
+            self.assertIn("<h2>Preteky</h2>", text)  # prázdny prepis = predvolený text
+            self.assertIn('content="https://cergovrun.sk/galeria/bezec-listie.jpg"', text)
+            self.assertIn("<h1>Stratený</h1>", (hotove["klub"] / "404.html").read_text(encoding="utf-8"))
+            self.assertIn('content="Nový popis"', (hotove["hreben"] / "index.html").read_text(encoding="utf-8"))
+            # nie-text (číslo) sa ignoruje, 404 iných webov sa nezmenila
+            self.assertIn("<h1>Táto stránka sa na Čergove stratila.</h1>", (hotove["hreben"] / "404.html").read_text(encoding="utf-8"))
+            self.assertIn("<h1>Táto stránka sa na Čergove stratila.</h1>", (hotove["umirak"] / "404.html").read_text(encoding="utf-8"))
+            self.assertFalse((hotove["klub"] / "data" / "texty.json").exists())
+
+    def test_neznama_znacka_v_sablone_je_chyba(self):
+        with tempfile.TemporaryDirectory() as d:
+            zdroj = zdroj_s_pretekom(Path(d) / "zdroj")
+            sablona = zdroj / "stranky" / "404.html"
+            sablona.write_text(sablona.read_text(encoding="utf-8").replace("{{t stitok}}", "{{t neexistuje}}"), encoding="utf-8")
+            with self.assertRaises(KeyError):
+                zostav.zostav(Path(d) / "von", zdroj=zdroj)
+
+
 class TestNovyPretek(unittest.TestCase):
     """Pretek pridaný v administrácii (slug nie je kľúč webu) = web v podpriečinku klubu cergovrun.sk/<slug>/."""
 

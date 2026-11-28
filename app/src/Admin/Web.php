@@ -12,6 +12,7 @@ use Cergovrun\Obsah\Historia;
 use Cergovrun\Obsah\Nastavenia;
 use Cergovrun\Obsah\Novinky;
 use Cergovrun\Obsah\Preteky;
+use Cergovrun\Obsah\Stranky;
 use Cergovrun\Obsah\VyzvaSprava;
 use Cergovrun\Obsah\Zverejnenie;
 use Cergovrun\Prostredie;
@@ -72,6 +73,7 @@ final class Web
                 (int) ($konfig['zaloha_dni'] ?? 30));
             $vzhlad = new VzhladAkcie(new Nastavenia($db, $teraz), $zverejnenie, $zdroj, $relacia, $cesta, $pretekyDb);
             $vyzvy = new VyzvyAkcie(new VyzvaSprava($db, $teraz), $zverejnenie, $relacia, $cesta, $teraz);
+            $stranky = new StrankyAkcie(new Stranky($db, $teraz), $zverejnenie, $zdroj, $relacia, $cesta, $adresaNahladu, $novinky);
             $app = new Aplikacia(
                 $pouzivatelia,
                 new Prihlasenie($pouzivatelia, new Blokovanie($db, $teraz), $kluc, $teraz),
@@ -86,6 +88,7 @@ final class Web
                 $historia,
                 $vzhlad,
                 $vyzvy,
+                $stranky,
             );
             $metoda = (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET');
             if (self::prekrocilLimit($metoda, $_POST, $_FILES, (int) ($_SERVER['CONTENT_LENGTH'] ?? 0))) {

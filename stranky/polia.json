@@ -1,0 +1,79 @@
+{
+ "_popis": "Polia stránok, ktoré sa dajú upraviť v administrácii (Stránky). Číta ich zostav.py aj PHP generátor aj administrácia. sablony = texty, ktoré boli natvrdo v šablóne stranky/<sablona>: v šablóne je na ich mieste {{t <id>}} a predvolene = pôvodný text, takže bez úprav je výstup bajtovo rovnaký. Prepisy (hodnoty z administrácie) sú v data/texty.json ako {web: {vystup: {id: hodnota}}}; prázdna alebo chýbajúca hodnota = predvolené. meta = polia, ktoré má každá stránka zo stranky.json (titul, popis, obrázok pri zdieľaní). stranky = zoznam stránok v administrácii podľa 'web/vystup': nazov, a pri O klube aj klub = polia z data/klub.json (administrácia ich pri zverejnení zapíše do klub.json, takže zostav.py dostane už hotové dáta). typ: text (jeden riadok), dlhy (viac riadkov, nezalomený text), html (len povolené značky b, strong, i, em, a, br, p, ul, ol, li, h2, h3), url, cislo, datum (RRRR-MM-DD), obrazok (výber z knižnice médií alebo z priečinka galeria). Všetky texty v poliach sú iba tieto; texty vložené z iných častí administrácie (výzva Behaj Čergov, menu, pätička, pretek) sa tu nemenia.",
+ "meta": [
+  {"id": "titul", "nazov": "Titulok stránky (karta prehliadača, Google, zdieľanie)", "typ": "text", "max": 90},
+  {"id": "popis", "nazov": "Krátky popis stránky (Google, zdieľanie)", "typ": "dlhy", "max": 300},
+  {"id": "obrazok", "nazov": "Obrázok pri zdieľaní na sieťach (prázdne = obrázok webu)", "typ": "obrazok"}
+ ],
+ "sablony": {
+  "404.html": {"polia": [
+   {"id": "stitok", "nazov": "Štítok nad nadpisom", "typ": "text", "max": 40, "predvolene": "Chyba 404"},
+   {"id": "nadpis", "nazov": "Nadpis", "typ": "text", "max": 120, "predvolene": "Táto stránka sa na Čergove stratila."},
+   {"id": "text", "nazov": "Text pod nadpisom", "typ": "dlhy", "max": 300, "predvolene": "Adresa neexistuje alebo sa presunula. Pokračuj na úvod alebo na niektorý z pretekov."},
+   {"id": "tlacidlo_uvod", "nazov": "Tlačidlo: úvod klubu", "typ": "text", "max": 40, "predvolene": "Na úvod"},
+   {"id": "tlacidlo_hreben", "nazov": "Tlačidlo: Beh hrebeňom Čergova", "typ": "text", "max": 60, "predvolene": "Beh hrebeňom Čergova"},
+   {"id": "tlacidlo_umirak", "nazov": "Tlačidlo: Čergovský umirak", "typ": "text", "max": 60, "predvolene": "Čergovský umirak"}
+  ]},
+  "klub/uvod.html": {"polia": [
+   {"id": "hero_stitok", "nazov": "Štítok nad nadpisom", "typ": "text", "max": 80, "predvolene": "Bežecký klub · Čergovské pohorie"},
+   {"id": "hero_nadpis", "nazov": "Skrytý hlavný nadpis (pre čítačky a vyhľadávače)", "typ": "text", "max": 120, "predvolene": "Čergovrun, bežecký klub spod Čergova"},
+   {"id": "hero_text", "nazov": "Text pod logom", "typ": "html", "max": 300, "predvolene": "Najlepšie pobehanie v širokom okolí. Veľa kopcov, lúk a výhľadov. Jednoducho <b>Čergov</b>"},
+   {"id": "preteky_nadpis", "nazov": "Sekcia Preteky: nadpis", "typ": "text", "max": 60, "predvolene": "Preteky"},
+   {"id": "preteky_stitok", "nazov": "Sekcia Preteky: štítok", "typ": "text", "max": 100, "predvolene": "Výsledky 2026 · termíny 2027 čoskoro"},
+   {"id": "novinky_nadpis", "nazov": "Sekcia Novinky: nadpis", "typ": "text", "max": 60, "predvolene": "Novinky"},
+   {"id": "novinky_odkaz", "nazov": "Sekcia Novinky: tlačidlo", "typ": "text", "max": 60, "predvolene": "Všetky novinky"},
+   {"id": "galeria_nadpis", "nazov": "Sekcia Galéria: nadpis", "typ": "text", "max": 60, "predvolene": "Galéria"},
+   {"id": "galeria_odkaz", "nazov": "Sekcia Galéria: tlačidlo", "typ": "text", "max": 60, "predvolene": "Celá galéria"}
+  ]},
+  "klub/klub.html": {"polia": [
+   {"id": "hero_stitok", "nazov": "Štítok nad nadpisom", "typ": "text", "max": 80, "predvolene": "O klube · OZ Čergovrun"},
+   {"id": "hero_heslo", "nazov": "Heslo pod nadpisom", "typ": "text", "max": 80, "predvolene": "Šicko do kopca."},
+   {"id": "pribeh_nadpis", "nazov": "Sekcia príbeh: nadpis", "typ": "text", "max": 60, "predvolene": "Náš príbeh"},
+   {"id": "vybehy_nadpis", "nazov": "Sekcia výbehy: nadpis", "typ": "text", "max": 60, "predvolene": "Spoločné výbehy"},
+   {"id": "vybehy_text", "nazov": "Sekcia výbehy: text", "typ": "dlhy", "max": 300, "predvolene": "Pevný rozvrh nemáme. Keď sa ide hore, dáme vedieť a kto môže, pridá sa."},
+   {"id": "poslanie_nadpis", "nazov": "Sekcia poslanie: nadpis", "typ": "text", "max": 100, "predvolene": "Podpora a rozvoj behu v Čergove"},
+   {"id": "dane_nadpis", "nazov": "Sekcia 2 %: nadpis", "typ": "text", "max": 80, "predvolene": "Pošli nám 2 % z dane"},
+   {"id": "dane_text", "nazov": "Sekcia 2 %: úvodný text", "typ": "dlhy", "max": 300, "predvolene": "Nestojí ťa to nič a pomôže to pretekom: značeniu trate, občerstvovačkám aj cenám."},
+   {"id": "dane_krok1", "nazov": "Sekcia 2 %: krok 1", "typ": "html", "max": 300, "predvolene": "Vyplň <b>Vyhlásenie o poukázaní podielu zaplatenej dane</b> alebo príslušnú časť daňového priznania."},
+   {"id": "dane_krok2", "nazov": "Sekcia 2 %: krok 2 (IČO sa doplní za text)", "typ": "html", "max": 300, "predvolene": "Ako prijímateľa uveď <b>OZ Čergovrun</b>, IČO:"},
+   {"id": "dane_krok3", "nazov": "Sekcia 2 %: krok 3", "typ": "html", "max": 300, "predvolene": "Vyhlásenie odovzdaj na daňovom úrade do 30. apríla."}
+  ]},
+  "klub/galeria.html": {"polia": [
+   {"id": "nadpis", "nazov": "Nadpis stránky", "typ": "text", "max": 60, "predvolene": "Galéria"}
+  ]},
+  "klub/vyzvy.html": {"polia": [
+   {"id": "podnadpis", "nazov": "Štítok vedľa nadpisu (štítok „ukážka“ sa pridá za text)", "typ": "text", "max": 120, "predvolene": "Výzva klubu · km a výškové metre v Čergove"},
+   {"id": "rebricek_nadpis", "nazov": "Rebríček: nadpis", "typ": "text", "max": 100, "predvolene": "Kto má najviac Čergova v nohách"},
+   {"id": "rebricek_text", "nazov": "Rebríček: text pod nadpisom", "typ": "dlhy", "max": 400, "predvolene": "Čísla zapisujú bežci sami cez formulár nižšie. Zo Stravy sa do rebríčka nič neprenáša. 1. januára sa rebríček vynuluje."}
+  ]}
+ },
+ "stranky": {
+  "klub/index.html": {"nazov": "Úvod klubu", "poznamka": "Upútavka Výzva Behaj Čergov (nadpis a text) sa mení v časti Výzvy, menu a pätička vo Vzhľade webu, karty pretekov v Pretekoch, novinky v Novinkách a fotky v Galérii."},
+  "klub/novinky/index.html": {"nazov": "Novinky", "poznamka": "Články sa upravujú v časti Novinky; tu je len titulok a popis stránky. Titulok v karte prehliadača po načítaní nastaví skript stránky, upravený titulok platí pre vyhľadávače a zdieľanie."},
+  "klub/vyzvy/index.html": {"nazov": "Výzva Behaj Čergov", "poznamka": "Nadpis a hlavný text výzvy sa mení v časti Výzvy."},
+  "klub/galeria/index.html": {"nazov": "Galéria", "poznamka": "Fotky a názov albumu sa menia v časti Galéria."},
+  "klub/klub/index.html": {"nazov": "O klube", "poznamka": "Spoločné výbehy (dátumy a miesta) sa zatiaľ upravujú v dátach (vybehy.json), nie v administrácii.", "klub": [
+   {"id": "k_nazov", "nazov": "Názov združenia", "typ": "text", "max": 80, "cesta": ["nazov"]},
+   {"id": "k_zalozenie", "nazov": "Vznik klubu (dátum)", "typ": "datum", "cesta": ["zalozenie"]},
+   {"id": "k_clenovia", "nazov": "Počet členov", "typ": "cislo", "max": 100000, "cesta": ["clenovia"]},
+   {"id": "k_ico", "nazov": "IČO (pre 2 % dane)", "typ": "text", "max": 20, "cesta": ["ico"]},
+   {"id": "k_uvod", "nazov": "Úvodný text (pod nadpisom)", "typ": "dlhy", "max": 500, "cesta": ["uvod"]},
+   {"id": "k_fotka", "nazov": "Fotka klubu", "typ": "obrazok", "cesta": ["fotka", "subor"]},
+   {"id": "k_fotka_popis", "nazov": "Popis fotky (pre nevidiacich)", "typ": "text", "max": 200, "cesta": ["fotka", "popis"]},
+   {"id": "k_fotka_titulok", "nazov": "Titulok pod fotkou", "typ": "text", "max": 120, "cesta": ["fotka", "titulok"]},
+   {"id": "k_pribeh", "nazov": "Náš príbeh (odseky; prázdne = výzva na dopísanie)", "typ": "html", "max": 5000, "cesta": ["pribeh"]},
+   {"id": "k_poslanie", "nazov": "Podpora a rozvoj behu: text", "typ": "dlhy", "max": 600, "cesta": ["poslanie"]},
+   {"id": "k_kontakt_meno", "nazov": "Kontakt: meno", "typ": "text", "max": 80, "cesta": ["kontakt", "meno"]},
+   {"id": "k_kontakt_telefon", "nazov": "Kontakt: telefón", "typ": "text", "max": 30, "cesta": ["kontakt", "telefon"]},
+   {"id": "k_kontakt_email", "nazov": "Kontakt: e-mail", "typ": "text", "max": 120, "cesta": ["kontakt", "email"]},
+   {"id": "k_strava", "nazov": "Strava klub (adresa)", "typ": "url", "max": 300, "cesta": ["odkazy", "strava"]},
+   {"id": "k_facebook", "nazov": "Facebook (adresa)", "typ": "url", "max": 300, "cesta": ["odkazy", "facebook"]}
+  ]},
+  "klub/404.html": {"nazov": "Stránka 404 (klub)"},
+  "hreben/index.html": {"nazov": "Beh hrebeňom Čergova", "poznamka": "Texty preteku (názov, trať, propozície, rekordy) sa upravujú v časti Preteky; tu je len titulok a popis stránky. Titulok v karte prehliadača po načítaní nastaví skript stránky (názov preteku), upravený titulok platí pre vyhľadávače a zdieľanie."},
+  "hreben/en/index.html": {"nazov": "Beh hrebeňom Čergova (anglicky)", "poznamka": "Anglické texty preteku sú v časti Preteky; tu je anglický titulok a popis stránky (stránka /en/ vzniká, keď sú v pretekoch anglické texty). Titulok v karte prehliadača po načítaní nastaví skript stránky (názov preteku), upravený titulok platí pre vyhľadávače a zdieľanie."},
+  "hreben/404.html": {"nazov": "Stránka 404 (Beh hrebeňom)"},
+  "umirak/index.html": {"nazov": "Čergovský umirak", "poznamka": "Texty preteku sa upravujú v časti Preteky; tu je len titulok a popis stránky. Titulok v karte prehliadača po načítaní nastaví skript stránky (názov preteku), upravený titulok platí pre vyhľadávače a zdieľanie."},
+  "umirak/404.html": {"nazov": "Stránka 404 (Umirak)"}
+ }
+}

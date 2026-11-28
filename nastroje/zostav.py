@@ -89,8 +89,39 @@ def dopln(text: str, hodnoty: dict, weby: dict) -> str:
             return html.escape(weby[web]["adresa"] + (casti[2] if len(casti) > 2 else ""))
         if len(casti) == 1 and casti[0] in hodnoty:
             return hodnoty[casti[0]]
+        if casti[0] == "t" and m.group(1).strip() in hodnoty:
+            return hodnoty[m.group(1).strip()]  # {{t pole}}: text stránky z polia.json (prepis z administrácie alebo predvolený)
         raise KeyError(f"neznáma značka: {m.group(0)}")
     return ZNACKA.sub(nahrad, text)
+
+
+# ---------- texty stránok z administrácie (stranky/polia.json + data/texty.json) ----------
+
+def prepisy_stranky(zdroj: Path, web: str, vystup: str) -> dict:
+    """Prepisy stránky web/vystup z data/texty.json ({web: {vystup: {pole: hodnota}}}); súbor nemusí byť."""
+    cesta = Path(zdroj) / "data" / "texty.json"
+    if not cesta.is_file():
+        return {}
+    web_prepisy = nacitaj(cesta).get(web)
+    prepis = web_prepisy.get(vystup) if isinstance(web_prepisy, dict) else None
+    return prepis if isinstance(prepis, dict) else {}
+
+
+def hodnota_pola(prepis: dict, pole: str, predvolene: str) -> str:
+    """Prepis z administrácie, ak je neprázdny text; inak predvolená hodnota."""
+    v = prepis.get(pole)
+    return v if isinstance(v, str) and v != "" else predvolene
+
+
+def texty_sablony(zdroj: Path, sablona: str, prepis: dict) -> dict:
+    """Hodnoty značiek {{t pole}} šablóny: typ html sa vkladá ako je (čistí ho administrácia pri ukladaní),
+    ostatné sa escapujú a pevná medzera ide ako &nbsp;."""
+    polia = nacitaj(Path(zdroj) / "stranky" / "polia.json").get("sablony", {}).get(sablona, {}).get("polia", [])
+    von = {}
+    for p in polia:
+        v = hodnota_pola(prepis, p["id"], p["predvolene"])
+        von["t " + p["id"]] = v if p["typ"] == "html" else html.escape(v).replace(" ", "&nbsp;")
+    return von
 
 
 def absolutna(weby: dict, cesta: str) -> str:
@@ -113,16 +144,19 @@ def stranka(ram: str, web: str, s: dict, weby: dict, zdroj: Path, obrazok: str =
         # stránka v podpriečinku (novinky/) berie spoločné súbory a dáta z koreňa webu
         base = f'<base href="{"../" * hlbka}">\n' if hlbka else ""
     obrazok = s.get("obrazok", obrazok)
+    prepis = prepisy_stranky(zdroj, web, s["vystup"])
+    if prepis.get("obrazok"):
+        obrazok = "klub " + prepis["obrazok"]  # knižnica médií a galéria sú na webe klubu
     hodnoty = {
         "web": web,
-        "titul": html.escape(s["titul"]),
-        "popis": html.escape(s["popis"]),
+        "titul": html.escape(hodnota_pola(prepis, "titul", s["titul"])),
+        "popis": html.escape(hodnota_pola(prepis, "popis", s["popis"])),
         "hlava": '<meta name="robots" content="noindex">\n' if s.get("chyba") else "",
         "adresa": html.escape(adresa + re.sub(r"(^|/)index\.html$", r"\1", s["vystup"])),
         "obrazok": html.escape(absolutna(weby, obrazok)) if obrazok else "",
         "base": base,
         "css": "".join(f'<link rel="stylesheet" href="stranky/{c}">\n' for c in s.get("css", [])),
-        "obsah": dopln(obsah, {}, weby),
+        "obsah": dopln(obsah, texty_sablony(zdroj, s["sablona"], prepis), weby),
         "weby": weby_json,
         "skripty": "".join(f'<script src="stranky/{j}"></script>\n' for j in s.get("js", [])),
     }
@@ -191,7 +225,7 @@ def zostav(ciel: Path = KOREN / "dist", nahlad: bool = False, zdroj: Path = KORE
         if von.exists():
             shutil.rmtree(von)
         shutil.copytree(zdroj / "spolocne", von / "spolocne", ignore=shutil.ignore_patterns("ram.html"))
-        shutil.copytree(zdroj / "data", von / "data", ignore=shutil.ignore_patterns("README.md"))
+        shutil.copytree(zdroj / "data", von / "data", ignore=shutil.ignore_patterns("README.md", "texty.json"))
         for p in conf.get("subory", []):
             shutil.copytree(zdroj / p, von / p)
         for s in conf["stranky"]:

@@ -37,6 +37,12 @@ final class Typy
      */
     public const VYZVA = 'vyzva.json';
 
+    /**
+     * Prepisy textov stránok (Stránky v administrácii): {web: {vystup: {pole: hodnota}}}. Export ho zapíše len vtedy,
+     * keď je zverejnená aspoň jedna upravená stránka; generátor ho nekopíruje do webov, takže bez úprav je výstup nezmenený.
+     */
+    public const TEXTY = 'texty.json';
+
     /** Kľúč v adm_nastavenia pre poznámku `_popis` na začiatku trate.json. */
     public const NASTAVENIE_TRATE_POPIS = 'trate._popis';
 }

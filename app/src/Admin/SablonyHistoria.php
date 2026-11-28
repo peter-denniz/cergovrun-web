@@ -114,6 +114,7 @@ final class SablonyHistoria
             'novinka' => '?a=novinka&id=' . $id,
             'pretek' => '?a=pretek&id=' . $id,
             'album' => '?a=galeria',
+            'stranka' => '?a=stranka&id=' . $id,
             default => '?a=historia&polozka=' . $id,
         };
     }

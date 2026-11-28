@@ -2,7 +2,7 @@
  <!-- Výzva Behaj Čergov: mapa, verejný rebríček, moje čísla a formulár. Logika a dáta v spolocne/bloky/vyzvy.js.
       Na náhľade bez Stravy a backendu; na ostrom webe API /api/vyzvy/ (kontrakt v zadanie-vyzvy.md). -->
  <section class="band wrap vyzvy" id="vyzvy" data-api="/api/vyzvy/" aria-labelledby="vh">
-  <div class="shead"><h1 id="vh" class="h2">Behaj Čergov</h1><span class="lab">Výzva klubu · km a výškové metre v Čergove <span class="tag">ukážka</span></span></div>
+  <div class="shead"><h1 id="vh" class="h2">Behaj Čergov</h1><span class="lab">{{t podnadpis}} <span class="tag">ukážka</span></span></div>
   <!-- Text výzvy z adminu (vyz_vyzva.text cez vyzvaCitaj), generátor ho vloží sem pri zverejnení. Na náhľade ukážkový text. -->
   <div class="vtext" id="vText"><p>Zbieraj kilometre a výškové metre v&nbsp;celom pohorí, od údolí po Minčol. Svoje čísla zo Stravy vidíš len ty, do verejného rebríčka ich zapíšeš sám.</p></div>
 
@@ -33,8 +33,8 @@
 
    <div class="lbx" aria-labelledby="lbh">
     <div class="mh"><span class="lab">Verejný rebríček</span><span class="tag">ukážka</span></div>
-    <h2 id="lbh" class="lbt">Kto má najviac Čergova v nohách</h2>
-    <p class="fine" style="margin:0 0 14px">Čísla zapisujú bežci sami cez formulár nižšie. Zo Stravy sa do rebríčka nič neprenáša. 1. januára sa rebríček vynuluje.</p>
+    <h2 id="lbh" class="lbt">{{t rebricek_nadpis}}</h2>
+    <p class="fine" style="margin:0 0 14px">{{t rebricek_text}}</p>
     <div class="ctl">
      <div class="seg" id="lbPer" role="group" aria-label="Obdobie rebríčka">
       <button type="button" data-p="w" aria-pressed="false">Týždeň</button><button type="button" data-p="m" aria-pressed="true">Mesiac</button><button type="button" data-p="y" aria-pressed="false">Rok</button></div>

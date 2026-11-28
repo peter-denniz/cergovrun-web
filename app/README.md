@@ -180,6 +180,22 @@ Kód: `app/src/Obsah/` `Pretek` (formulár ↔ objekt, kontroly), `Preteky` (DB,
 `zluc`/`zlucPreteky`); `Export` zapisuje `preteky.en.json` (len ak EN existuje), `Generator` z neho zloží `en/index.html`
 (`stranky.json` → web → `en`, `data`); `app/src/Admin/` `PretekyAkcie`, `SablonaPreteku`. `zostav.py` EN nepozná a kľúč `en` ignoruje.
 
+### Stránky: úprava obsahu stránok (úprava 7)
+Potrebné: `app\migruj.php` (migrácia `0010`, typ `stranka` v `adm_obsah`). Menu **Stránky** (oprávnenie `texty_stranok`, už redaktor):
+zoznam stránok troch webov a editor polí jednej stránky (koncept → Náhľad → Zverejniť, História s Vrátiť, CSRF, verzia).
+- **Definícia polí** je jedna: `stranky/polia.json` (`meta` = titulok, popis, obrázok pri zdieľaní každej stránky zo `stranky.json`;
+  `sablony` = texty z šablóny stránky, v šablóne je na ich mieste `{{t <id>}}` a `predvolene` = pôvodný text; `stranky` = zoznam stránok
+  v administrácii, pri O klube aj polia z `data/klub.json` s `cesta`). Novú stránku alebo pole pridá záznam v `polia.json` (a značka v šablóne);
+  zoznam v administrácii vznikne z `Texty::stranky`, takže sa doň neskôr dajú pridať aj vlastné stránky z blokov.
+- **Uloženie**: riadok `adm_obsah` typ `stranka`, kľúč `web/vystup`, `data` = len prepisy, ktoré sa líšia od predvolených (polia z `klub.json`
+  pod `_klub`). Stránka bez riadka má predvolené texty. Export zapíše `texty.json` ({web: {vystup: {pole: hodnota}}}, len keď je niečo
+  zverejnené; na web sa nekopíruje) a prepisy `_klub` vloží do `klub.json`.
+- **Generátory**: `zostav.py` aj `Generator` čítajú `polia.json` a `data/texty.json` rovnako (`prepisy_stranky`, `hodnota_pola`, `texty_sablony`
+  v Pythone, `Generator\Texty` v PHP); bez prepisov je výstup bajtovo rovnaký (zlatý test, `GeneratorTest::testZhodaSPrepismiTextov`).
+  Texty ide do HTML escapované (pevná medzera ako `&nbsp;`), typ `html` len po čistení `CistenieHtml`.
+- Mimo Stránok ostáva: nadpis a text výzvy (Výzvy), menu a pätička (Vzhľad webu), texty preteku vrátane EN (Preteky), články, fotky, výbehy (`vybehy.json`),
+  texty natvrdo v skriptoch stránok (`pretek.js` slovník SK/EN, `uvod.js`, `klub.js`, `galeria.js`). Dokument `<title>` stránky preteku a Noviniek po načítaní prepíše skript.
+
 ### História zmien, Vrátiť a zálohy (krok 9)
 Potrebné: `app\migruj.php` (migrácia `0008`, tabuľka `adm_historia`) a v `config/config.php` `'zaloha_priecinok' => __DIR__ . '/../dist/zalohy'`
 (mimo repa alebo v `dist/`, mimo `zverejnenie_ciel`, `nahlad_ciel`, `media_ulozisko`; inak administrácia aj skript odmietnu).

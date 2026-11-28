@@ -53,6 +53,7 @@ final class Aplikacia
         private ?HistoriaAkcie $historia = null,
         private ?VzhladAkcie $vzhlad = null,
         private ?VyzvyAkcie $vyzvy = null,
+        private ?StrankyAkcie $stranky = null,
     ) {
         $this->cesta = self::cestaZUrl($adminUrl);
     }
@@ -71,7 +72,8 @@ final class Aplikacia
             ?? ($this->preteky !== null ? (PretekyAkcie::AKCIE[$akcia] ?? null) : null)
             ?? ($this->historia !== null ? (HistoriaAkcie::AKCIE[$akcia] ?? null) : null)
             ?? ($this->vzhlad !== null ? (VzhladAkcie::AKCIE[$akcia] ?? null) : null)
-            ?? ($this->vyzvy !== null ? (VyzvyAkcie::AKCIE[$akcia] ?? null) : null);
+            ?? ($this->vyzvy !== null ? (VyzvyAkcie::AKCIE[$akcia] ?? null) : null)
+            ?? ($this->stranky !== null ? (StrankyAkcie::AKCIE[$akcia] ?? null) : null);
         if ($definicia === null) {
             return $this->stranka('Stránka neexistuje', '<p><a href="' . Sablony::e($this->cesta) . '">Späť</a></p>', null, 404);
         }
@@ -113,6 +115,9 @@ final class Aplikacia
         }
         if (isset(VyzvyAkcie::AKCIE[$akcia]) && $this->vyzvy !== null && $ja !== null) {
             return $this->vyzvy->spracuj($akcia, $p, $ja);
+        }
+        if (isset(StrankyAkcie::AKCIE[$akcia]) && $this->stranky !== null && $ja !== null) {
+            return $this->stranky->spracuj($akcia, $p, $ja);
         }
 
         return match ($akcia) {
@@ -171,6 +176,12 @@ final class Aplikacia
         if ($this->media !== null && $ja !== null && Roly::smie((string) $ja['rola'], 'subory')) {
             $obsah .= '<div class="karta"><h2>Súbory na stiahnutie</h2><p>PDF a GPX (propozície, trate).</p><p><a class="tlacidlo" href="'
                 . Sablony::e($this->cesta) . '?a=subory">Súbory</a></p></div>';
+        }
+        if ($this->stranky !== null && $ja !== null && Roly::smie((string) $ja['rola'], 'texty_stranok')) {
+            $n = $this->stranky->pocty();
+            $obsah .= '<div class="karta"><h2>Stránky</h2><p>Texty, nadpisy, obrázky a odkazy stránok troch webov (úvod, O klube, 404, titulky stránok)'
+                . ($n['zmeny'] > 0 ? ' (' . $n['zmeny'] . ' s neuverejnenými zmenami)' : '') . '.</p><p><a class="tlacidlo" href="'
+                . Sablony::e($this->cesta) . '?a=stranky">Stránky</a></p></div>';
         }
         if ($this->preteky !== null && $ja !== null && Roly::smie((string) $ja['rola'], 'preteky')) {
             $n = $this->preteky->pocty();

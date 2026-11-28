@@ -27,6 +27,9 @@ final class Sablona
             if (count($casti) === 1 && array_key_exists($casti[0], $hodnoty)) {
                 return $hodnoty[$casti[0]];
             }
+            if ($casti[0] === 't' && array_key_exists(Py::strip($m[1]), $hodnoty)) {
+                return $hodnoty[Py::strip($m[1])]; // {{t pole}}: text stránky z polia.json (prepis alebo predvolený)
+            }
             throw new RuntimeException('neznáma značka: ' . $m[0]);
         }, $text);
         if ($vysledok === null) {
