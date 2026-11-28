@@ -6,6 +6,7 @@ namespace Cergovrun\Testy;
 use Cergovrun\Admin\Aplikacia;
 use Cergovrun\Admin\Blokovanie;
 use Cergovrun\Admin\Hesla;
+use Cergovrun\Admin\MediaAkcie;
 use Cergovrun\Admin\Odpoved;
 use Cergovrun\Admin\Posta;
 use Cergovrun\Admin\Pouzivatelia;
@@ -16,6 +17,9 @@ use Cergovrun\Admin\Relacia;
 use Cergovrun\Admin\Tokeny;
 use Cergovrun\Generator\Generator;
 use Cergovrun\Generator\Subory;
+use Cergovrun\Media\Kniznica;
+use Cergovrun\Media\Spracovanie;
+use Cergovrun\Obsah\Galeria;
 use Cergovrun\Obsah\Export;
 use Cergovrun\Obsah\Formatovac;
 use Cergovrun\Obsah\Import;
@@ -38,6 +42,7 @@ final class PretekyTest extends DbTestCase
     private string $tmp;
     /** @var array<string, mixed> */
     private array $relaciaData = [];
+    private bool $sKniznicou = false;
 
     protected function setUp(): void
     {
@@ -68,8 +73,14 @@ final class PretekyTest extends DbTestCase
         }, $this->hodiny());
         $pouzivatelia = new Pouzivatelia($this->db);
         $zverejnenie = new Zverejnenie($this->db, $this->repo, $this->tmp . '/web', $this->tmp . '/nahlad');
+        $media = null;
+        if ($this->sKniznicou) {
+            $kniznica = new Kniznica($this->db, $this->tmp . '/media', new Spracovanie(), $this->hodiny());
+            $media = new MediaAkcie($kniznica, new Galeria($this->db, $this->hodiny()), $zverejnenie, $this->repo, $relacia, '/admin/',
+                self::URL . 'index.php/nahlad/');
+        }
         $preteky = new PretekyAkcie(new Preteky($this->db, $this->hodiny()), $zverejnenie, $this->repo, $relacia, '/admin/',
-            self::URL . 'index.php/nahlad/');
+            self::URL . 'index.php/nahlad/', $media);
         return new Aplikacia($pouzivatelia, new Prihlasenie($pouzivatelia, new Blokovanie($this->db, $this->hodiny()),
             str_repeat('cd', 32), $this->hodiny()), new Tokeny($this->db, $this->hodiny()), $relacia, $posta, self::URL,
             $this->hodiny(), null, null, $preteky);
@@ -318,6 +329,56 @@ final class PretekyTest extends DbTestCase
         self::assertSame(303, $o->status, $o->telo);
         $koncept = json_decode((string) $this->riadok('hreben')['koncept'], true);
         self::assertSame('', $koncept['gpx'] ?? '');
+    }
+
+    private function pridajGpxDoKniznice(): string
+    {
+        $this->db->exec("INSERT INTO adm_media (druh, nazov, typ, varianty, velkost, povodne_meno, popis)
+            VALUES ('subor', 'trasa-s-2-bodmi-a318aec5', 'application/gpx+xml', '[[0,0,\"trasa-s-2-bodmi-a318aec5.gpx\"]]', 100, 'trasa.gpx', 'trasa s 2 bodmi')");
+        $this->sKniznicou = true;
+        return 'media/subory/trasa-s-2-bodmi-a318aec5.gpx';
+    }
+
+    public function testCestaZKniznicePrijataVPoliAdresy(): void
+    {
+        $cesta = $this->pridajGpxDoKniznice();
+        $this->prihlas();
+        // formulár ponúka súbor z knižnice a pole adresy je obyčajný text (nie type=url, bez pattern)
+        $e = $this->get('pretek', ['id' => (string) $this->riadok('hreben')['id']]);
+        self::assertStringContainsString('<option value="' . $cesta . '">', $e->telo);
+        self::assertMatchesRegularExpression('/<input id="f-gpx" type="text" name="gpx"(?![^>]*pattern)[^>]*>/', $e->telo);
+
+        // Petrov prípad: relatívna cesta do knižnice len v poli adresy, nič nevybraté v zozname
+        $o = $this->post('pretek_uloz', $this->formularPreteku('hreben', ['gpx' => $cesta, 'gpx_subor' => '']));
+        self::assertSame(303, $o->status, $o->telo);
+        self::assertSame($cesta, json_decode((string) $this->riadok('hreben')['koncept'], true)['gpx']);
+
+        // vybraný súbor z knižnice + neplatná adresa v poli: uloží sa súbor
+        $o = $this->post('pretek_uloz', $this->formularPreteku('hreben', ['gpx' => 'toto nie je adresa', 'gpx_subor' => $cesta]));
+        self::assertSame(303, $o->status, $o->telo);
+        self::assertSame($cesta, json_decode((string) $this->riadok('hreben')['koncept'], true)['gpx']);
+
+        // cesta, ktorá v knižnici nie je, alebo nebezpečná, sa odmietne
+        foreach (['media/subory/ina.gpx', 'media/subory/../../config/config.php', 'javascript:alert(1)', '/etc/passwd'] as $zla) {
+            $o = $this->post('pretek_uloz', $this->formularPreteku('hreben', ['gpx' => $zla, 'gpx_subor' => '']));
+            self::assertSame(422, $o->status, $zla);
+            self::assertStringContainsString('Zadajte adresu', $o->telo, $zla);
+        }
+        // http(s) adresa ďalej prejde
+        $o = $this->post('pretek_uloz', $this->formularPreteku('hreben', ['gpx' => 'https://example.sk/trasa.gpx', 'gpx_subor' => '']));
+        self::assertSame(303, $o->status, $o->telo);
+    }
+
+    public function testZFormularaPrijmeAjKniznicuVoTvareCestaPopis(): void
+    {
+        $povodny = $this->original('hreben');
+        $m = Pretek::doFormulara($povodny, null);
+        $m['sk']['gpx'] = 'media/subory/dobry.gpx';
+        [$data, , , $chyby] = Pretek::zFormulara(self::postZModelu($m), $povodny, false, ['media/subory/dobry.gpx' => 'Dobrá trať']);
+        self::assertSame([], $chyby);
+        self::assertSame('media/subory/dobry.gpx', $data['gpx']);
+        $m['sk']['gpx'] = 'Dobrá trať';
+        self::assertArrayHasKey('gpx', Pretek::zFormulara(self::postZModelu($m), $povodny, false, ['media/subory/dobry.gpx' => 'Dobrá trať'])[3], 'popis nie je cesta');
     }
 
     public function testUlozenieJeKonceptAWebSaZmeniAzPoZverejneni(): void

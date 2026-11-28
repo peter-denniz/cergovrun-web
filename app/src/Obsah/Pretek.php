@@ -74,7 +74,7 @@ final class Pretek
      *
      * @param array<string, mixed> $form polia z POST
      * @param array<string, mixed> $povodne uložený objekt
-     * @param list<string> $gpxSubory povolené cesty GPX z knižnice (media/subory/…)
+     * @param array<int|string, string> $gpxSubory povolené cesty GPX z knižnice (media/subory/…): zoznam ciest alebo [cesta => popis]
      * @return array{0: array<string, mixed>|null, 1: array<string, mixed>|null, 2: array<string, mixed>, 3: array<string, string>}
      */
     public static function zFormulara(array $form, array $povodne, bool $en, array $gpxSubory, array $trasy = []): array
@@ -82,6 +82,8 @@ final class Pretek
         $model = self::model($form);
         $chyby = [];
         $data = $povodne;
+        // knižnica dáva [cesta => popis]; povolené sú cesty (kľúče), nie popisy
+        $gpxSubory = array_is_list($gpxSubory) ? $gpxSubory : array_keys($gpxSubory);
         // trasa (mapa a profil z trate.json): mení sa len na známu trasu; prázdna = bez zmeny
         $trasa = trim($model['sk']['trasa']);
         if ($trasa !== '' && $trasa !== ($povodne['trasa'] ?? null)) {
