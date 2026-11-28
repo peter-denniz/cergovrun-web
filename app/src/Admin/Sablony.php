@@ -110,6 +110,8 @@ final class Sablony
             . 'fieldset{border:1px solid #c9d1ca;border-radius:6px;padding:.7rem;display:grid;gap:.7rem;min-width:0}legend{font-weight:600;padding:0 .4rem}'
             . '.riadok{display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:.4rem;border-bottom:1px solid #e3e6e1;padding:.4rem 0;align-items:end}'
             . '.riadok label{font-size:.85rem;min-width:0}.riadok input{width:100%;box-sizing:border-box}.riadok label.en{background:#eef3fb;padding:.15rem;border-radius:4px}'
+            . '.sekcie{list-style:none;padding:0;margin:0 0 .8rem}.sekcie li{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;border-bottom:1px solid #e3e6e1;padding:.45rem 0}'
+            . '.sekcie .nazov{flex:1 1 12rem;min-width:0}.sekcie .pevna{color:#5b665d}.upozornenie{color:#8a4b00;font-weight:600}.nahlad-poradia{margin:.3rem 0 1rem;padding-left:1.4rem}'
             . '.dvojica{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}.dvojica textarea,.dvojica input{width:100%;box-sizing:border-box}'
             . '.pole input[type=text],.pole input[type=url],.pole input[type=date]{width:100%;box-sizing:border-box}'
             . '@media (max-width:600px){.dvojica{grid-template-columns:1fr}}'

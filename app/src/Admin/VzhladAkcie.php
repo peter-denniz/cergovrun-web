@@ -24,6 +24,7 @@ final class VzhladAkcie
         'vzhlad' => [['GET'], 'vzhlad'],
         'vzhlad_menu' => [['POST'], 'vzhlad'],
         'vzhlad_patika' => [['POST'], 'vzhlad'],
+        'vzhlad_sekcie' => [['POST'], 'vzhlad'],
         'vzhlad_vratit' => [['POST'], 'vzhlad'],
     ];
 
@@ -46,6 +47,7 @@ final class VzhladAkcie
             'vzhlad' => $this->zobraz($ja, $web),
             'vzhlad_menu' => $this->menu($p, $ja, $web),
             'vzhlad_patika' => $this->patika($p, $ja, $web),
+            'vzhlad_sekcie' => $this->sekcie($p, $ja, $web),
             'vzhlad_vratit' => $this->vratit($p, $ja, $web),
         };
     }
@@ -75,9 +77,12 @@ final class VzhladAkcie
      * @param list<string> $chybyMenu
      * @param array<string, mixed>|null $patika model formulára pätičky (null = uložená)
      * @param list<string> $chybyPatika
+     * @param list<array{id:string, zobraz:bool}>|null $sekcieRiadky riadky formulára sekcií (null = uložené / zo šablóny)
+     * @param list<string> $chybySekcie
      */
     private function zobraz(array $ja, string $web, ?array $riadky = null, array $chybyMenu = [], string $info = '',
-        ?array $patika = null, array $chybyPatika = [], int $status = 200): Odpoved
+        ?array $patika = null, array $chybyPatika = [], int $status = 200, ?array $sekcieRiadky = null, array $chybySekcie = [],
+        string $infoSekcie = ''): Odpoved
     {
         $ulozene = $this->nastavenia->menu($web);
         $ulozenaPatika = $this->nastavenia->patika();
@@ -85,7 +90,8 @@ final class VzhladAkcie
             $this->cesta, $this->relacia->csrfToken(), $this->weby(), $web,
             $riadky ?? $ulozene ?? Vzhlad::predvoleneMenu(), $ulozene !== null, $chybyMenu, $info,
             $patika ?? $ulozenaPatika ?? SablonaVzhladu::prazdnaPatika(), $ulozenaPatika !== null, $chybyPatika,
-            $this->nastavenia->historia(Nastavenia::KLUC_MENU . $web), $this->nastavenia->historia(Nastavenia::KLUC_PATIKA)
+            $this->nastavenia->historia(Nastavenia::KLUC_MENU . $web), $this->nastavenia->historia(Nastavenia::KLUC_PATIKA),
+            $this->modelSekcii($web, $sekcieRiadky, $chybySekcie, $infoSekcie)
         );
         return new Odpoved($status, Sablony::stranka('Vzhľad webu', $obsah, $this->cesta, $this->relacia->csrfToken(), $ja, 'vzhlad'));
     }
@@ -146,6 +152,117 @@ final class VzhladAkcie
         }
         return $this->uloz($web, fn () => $this->nastavenia->ulozMenu($web, $polozky, (int) $ja['id']),
             'Menu webu ' . ($this->weby()[$web] ?? $web) . ' je uložené a zverejnené. Ostatné weby majú vlastné menu.');
+    }
+
+    /**
+     * Šablóna hlavnej stránky webu, ktorej sekcie sa dajú meniť (Vzhlad::SEKCIE_SABLONY), a id jej sekcií v poradí šablóny.
+     * null = web takú stránku nemá alebo sa nedá spracovať.
+     * @return array{obsah:string, ids:list<string>}|null
+     */
+    private function sablonaSekcii(string $web): ?array
+    {
+        $conf = (new Generator($this->zdroj))->stranky()[$web] ?? null;
+        foreach (is_array($conf) && is_array($conf['stranky'] ?? null) ? $conf['stranky'] : [] as $s) {
+            if (is_array($s) && in_array($s['sablona'] ?? null, Vzhlad::SEKCIE_SABLONY, true)) {
+                $obsah = file_get_contents($this->zdroj . '/stranky/' . $s['sablona']);
+                $ids = is_string($obsah) ? Vzhlad::idSekcii($obsah) : [];
+                return $ids === [] ? null : ['obsah' => $obsah, 'ids' => $ids];
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Model sekcií pre obrazovku (null = web nemá sekcie na úpravu). $riadky = riadky formulára, inak uložené nastavenie.
+     * Upozornenia: položky menu (uloženého alebo predvoleného menu každého webu), ktoré vedú na kotvu skrytej sekcie.
+     * @param list<array{id:string, zobraz:bool}>|null $riadky
+     * @param list<string> $chyby
+     * @return array<string, mixed>|null
+     */
+    private function modelSekcii(string $web, ?array $riadky, array $chyby, string $info): ?array
+    {
+        $sablona = $this->sablonaSekcii($web);
+        if ($sablona === null) {
+            return null;
+        }
+        $ulozene = $this->nastavenia->sekcie($web);
+        $model = Vzhlad::zlucSekcie($sablona['ids'], $riadky ?? $ulozene);
+        return ['riadky' => $model, 'nahlad' => Vzhlad::nahladPoradia($sablona['obsah'], $model), 'nastavene' => $ulozene !== null,
+            'chyby' => $chyby, 'info' => $info, 'upozornenia' => $this->upozornenia($web, $model),
+            'historia' => $this->nastavenia->historia(Nastavenia::KLUC_SEKCIE . $web)];
+    }
+
+    /**
+     * Položky menu (uloženého alebo predvoleného menu každého webu), ktoré vedú na kotvu skrytej sekcie. Sekcie webu $web
+     * sa berú z $model (stav formulára), sekcie ostatných webov z uloženého nastavenia.
+     * @param list<array{id:string, zobraz:bool}> $model
+     * @return list<string>
+     */
+    private function upozornenia(string $web, array $model): array
+    {
+        $skryte = [];
+        $menu = [];
+        foreach (array_keys($this->weby()) as $w) {
+            $sekcie = $w === $web ? $model : Vzhlad::zlucSekcie($this->sablonaSekcii($w)['ids'] ?? [], $this->nastavenia->sekcie($w));
+            $skryte[$w] = array_column(array_filter($sekcie, static fn (array $r): bool => !$r['zobraz']), 'id');
+            $menu[$w] = $this->nastavenia->menu($w) ?? Vzhlad::predvoleneMenu();
+        }
+        return Vzhlad::kotvyNaSkryte($skryte, $menu, $this->weby());
+    }
+
+    /** @param array<string, mixed> $ja */
+    private function sekcie(Poziadavka $p, array $ja, string $web): Odpoved
+    {
+        $sablona = $this->sablonaSekcii($web);
+        if ($sablona === null) {
+            $this->relacia->nastavSpravu('!Tento web nemá sekcie, ktorých poradie sa dá meniť.');
+            return $this->kam($web);
+        }
+        $akcia = $p->post('akcia');
+        $riadky = self::sekcieRiadky($p->post['sekcia'] ?? []);
+        if ($akcia === 'reset') {
+            return $this->uloz($web, fn () => $this->nastavenia->ulozSekcie($web, null, (int) $ja['id']),
+                'Poradie sekcií je vrátené na pôvodné zo šablóny a zverejnené.');
+        }
+        if (preg_match('/^(hore|dole):(\d{1,2})$/D', $akcia, $m) === 1) {
+            $i = (int) $m[2];
+            if ($m[1] === 'hore' && isset($riadky[$i]) && $i > 0) {
+                [$riadky[$i - 1], $riadky[$i]] = [$riadky[$i], $riadky[$i - 1]];
+            } elseif ($m[1] === 'dole' && isset($riadky[$i + 1])) {
+                [$riadky[$i + 1], $riadky[$i]] = [$riadky[$i], $riadky[$i + 1]];
+            }
+            return $this->zobraz($ja, $web, sekcieRiadky: $riadky,
+                infoSekcie: 'Poradie je zmenené len vo formulári. Uložte ho tlačidlom „Uložiť a zverejniť poradie sekcií“.');
+        }
+        [$sekcie, $chyby] = Nastavenia::overSekcie($p->post['sekcia'] ?? [], $sablona['ids']);
+        if ($chyby !== []) {
+            return $this->zobraz($ja, $web, status: 422, sekcieRiadky: $riadky, chybySekcie: $chyby);
+        }
+        if ($akcia === 'nahlad') {
+            return $this->zobraz($ja, $web, sekcieRiadky: $sekcie, infoSekcie: 'Náhľad je prepočítaný. Zmena zatiaľ nie je uložená.');
+        }
+        // poradie zo šablóny a všetko viditeľné = nenastavené (nastavenie sa zmaže, výstup ostane ako zo zostav.py)
+        $povodne = array_column($sekcie, 'id') === $sablona['ids'] && !in_array(false, array_column($sekcie, 'zobraz'), true);
+        $nazvy = $this->weby();
+        $upozornenia = $this->upozornenia($web, $sekcie);
+        return $this->uloz($web, fn () => $this->nastavenia->ulozSekcie($web, $povodne ? null : $sekcie, (int) $ja['id']),
+            ($povodne ? 'Poradie sekcií je pôvodné zo šablóny (všetky sekcie viditeľné), zverejnené.'
+                : 'Poradie a viditeľnosť sekcií webu ' . ($nazvy[$web] ?? $web) . ' sú uložené a zverejnené.')
+            . ($upozornenia === [] ? '' : ' Pozor: ' . implode(' ', $upozornenia)));
+    }
+
+    /**
+     * Riadky formulára sekcií ako zoznam (bez kontroly id; overí ich až Nastavenia::overSekcie). Dĺžka je obmedzená.
+     * @return list<array{id:string, zobraz:bool}>
+     */
+    private static function sekcieRiadky(mixed $post): array
+    {
+        $von = [];
+        foreach (is_array($post) ? array_slice(array_values($post), 0, 30) : [] as $r) {
+            $r = is_array($r) ? $r : [];
+            $von[] = ['id' => is_string($r['id'] ?? null) ? mb_substr($r['id'], 0, 40) : '', 'zobraz' => isset($r['zobraz'])];
+        }
+        return $von;
     }
 
     /** @param array<string, mixed> $ja */

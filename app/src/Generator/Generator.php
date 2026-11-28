@@ -57,6 +57,11 @@ final class Generator
         $hlbka = substr_count($vystup, '/');
         $webyJson = str_replace('</', '<\\/', Py::jsonDumps($weby));
         $obsah = Py::citajText($this->zdroj . '/stranky/' . self::povinne($s, 'sablona'));
+        // Poradie a skrytie sekcií hlavnej stránky (len PHP generátor, ako menu): bez nastavenia sa nič nemení
+        $sekcie = Vzhlad::sekcieZDat($this->nastavenia()['sekcie'][$web] ?? null);
+        if ($sekcie !== null && in_array($s['sablona'], Vzhlad::SEKCIE_SABLONY, true)) {
+            $obsah = Vzhlad::sekcie($obsah, $sekcie);
+        }
         $adresa = (string) self::povinne(self::povinne($weby, $web), 'adresa');
         if (Py::pravda($s['chyba'] ?? null)) {
             // stránku chyby server vráti na ľubovoľnej adrese, preto relatívne cesty berie od koreňa webu
@@ -122,7 +127,7 @@ final class Generator
     }
 
     /**
-     * Menu a pätička z „Vzhľadu webu“ (`nastavenia.json` v dátach; [] ak ich niet).
+     * Menu, pätička a poradie sekcií z „Vzhľadu webu“ (`nastavenia.json` v dátach; [] ak ich niet).
      * @return array<string, mixed>
      */
     public function nastavenia(): array

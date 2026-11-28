@@ -175,6 +175,241 @@ final class Vzhlad
         return self::jePrazdna($p) ? null : $p;
     }
 
+    // ---------- sekcie hlavnej stránky (krok 4 úprav administrácie) ----------
+
+    /**
+     * Šablóny, ktorých sekcie (`<section>` priamo v `<main>`) sa dajú preusporiadať a skryť: hlavná stránka klubu a stránka
+     * preteku (spoločná pre Beh hrebeňom aj Umirak, aj s anglickou verziou). Sekcie nemajú osobitné značky: poznajú sa
+     * podľa `id` (úvodný panel bez `id` podľa triedy `hero`), takže šablóny ostávajú bez zmeny.
+     */
+    public const SEKCIE_SABLONY = ['klub/uvod.html', 'pretek/pretek.html'];
+
+    /** Názvy sekcií po slovensky (id => názov); neznáme id sa v administrácii zobrazí svojím id. */
+    public const NAZVY_SEKCII = [
+        'preteky' => 'Preteky',
+        'novinky' => 'Novinky',
+        'challenge' => 'Výzvy (Behaj Čergov)',
+        'galeria' => 'Galéria',
+        'trat' => 'Trať (mapa, profil, občerstvovačky)',
+        'info' => 'Propozície, harmonogram a doprava',
+        'vysledky' => 'Traťové rekordy a archív výsledkov',
+        'partneri' => 'Organizátori a partneri',
+    ];
+
+    /** Úvodný panel (`hero`): obsahuje hlavný nadpis stránky, preto ostáva vždy prvý a viditeľný. */
+    public const SEKCIA_PEVNA = 'hero';
+
+    public static function jeIdSekcie(string $id): bool
+    {
+        return preg_match('~^[a-z][a-z0-9-]{0,39}$~D', $id) === 1;
+    }
+
+    /**
+     * Rozloží `<main>` šablóny na bloky: každý blok je jedna `<section>` na najvyššej úrovni spolu s medzerami a komentárom
+     * pred ňou, takže zloženie blokov v pôvodnom poradí dá bajtovo pôvodný text. null = neočakávaná štruktúra
+     * (bez `<main>`, nevyvážené `<section>`), vtedy sa nič nemení.
+     * @return array{pred:string, bloky:list<array{id:string, pevna:bool, text:string}>, zadok:string, po:string}|null
+     */
+    public static function rozloz(string $obsah): ?array
+    {
+        if (preg_match('~<main\b[^>]*>~', $obsah, $m, PREG_OFFSET_CAPTURE) !== 1) {
+            return null;
+        }
+        $od = $m[0][1] + strlen($m[0][0]);
+        $do = strpos($obsah, '</main>', $od);
+        if ($do === false) {
+            return null;
+        }
+        $vnutro = substr($obsah, $od, $do - $od);
+        if (preg_match_all('~<(/?)section\b[^>]*>~', $vnutro, $t, PREG_SET_ORDER | PREG_OFFSET_CAPTURE) === false) {
+            return null;
+        }
+        $bloky = [];
+        $hlbka = 0;
+        $otvaracia = '';
+        $zaciatok = 0;
+        foreach ($t as $z) {
+            [$znacka, $poz] = $z[0];
+            if ($z[1][0] !== '/') {
+                if ($hlbka === 0) {
+                    $otvaracia = $znacka;
+                }
+                $hlbka++;
+                continue;
+            }
+            if (--$hlbka < 0) {
+                return null;
+            }
+            if ($hlbka === 0) {
+                $koniec = $poz + strlen($znacka);
+                $id = preg_match('~\sid="([^"]*)"~', $otvaracia, $i) === 1 ? $i[1] : '';
+                if ($id === '' && preg_match('~\sclass="[^"]*\bhero\b[^"]*"~', $otvaracia) === 1) {
+                    $id = self::SEKCIA_PEVNA;
+                }
+                $bloky[] = ['id' => $id, 'pevna' => $id === '' || $id === self::SEKCIA_PEVNA, 'text' => substr($vnutro, $zaciatok, $koniec - $zaciatok)];
+                $zaciatok = $koniec;
+            }
+        }
+        if ($hlbka !== 0) {
+            return null;
+        }
+        return ['pred' => substr($obsah, 0, $od), 'bloky' => $bloky, 'zadok' => substr($vnutro, $zaciatok), 'po' => substr($obsah, $do)];
+    }
+
+    /**
+     * Id sekcií, ktoré sa dajú presúvať a skrývať, v poradí šablóny. Prázdne pole = šablóna sa nedá spracovať
+     * alebo sú id sekcií nejednoznačné.
+     * @return list<string>
+     */
+    public static function idSekcii(string $obsah): array
+    {
+        $r = self::rozloz($obsah);
+        $ids = [];
+        foreach ($r['bloky'] ?? [] as $b) {
+            if (!$b['pevna']) {
+                $ids[] = $b['id'];
+            }
+        }
+        return count(array_unique($ids)) === count($ids) ? $ids : [];
+    }
+
+    /**
+     * Uložené nastavenie zlúčené s id sekcií šablóny: poradie podľa nastavenia, neznáme id sa zahodia, sekcia, ktorú
+     * nastavenie nepozná (pribudla v šablóne), sa vloží na svoje miesto z šablóny a je viditeľná.
+     * @param list<string> $ids id sekcií šablóny v jej poradí
+     * @param list<array{id:string, zobraz:bool}>|null $nastavenie
+     * @return list<array{id:string, zobraz:bool}>
+     */
+    public static function zlucSekcie(array $ids, ?array $nastavenie): array
+    {
+        $von = [];
+        $videne = [];
+        foreach ($nastavenie ?? [] as $s) {
+            if (in_array($s['id'], $ids, true) && !isset($videne[$s['id']])) {
+                $videne[$s['id']] = true;
+                $von[] = ['id' => $s['id'], 'zobraz' => $s['zobraz']];
+            }
+        }
+        foreach ($ids as $k => $id) {
+            if (!isset($videne[$id])) {
+                array_splice($von, min($k, count($von)), 0, [['id' => $id, 'zobraz' => true]]);
+            }
+        }
+        return $von;
+    }
+
+    /**
+     * Sekcie z uložených dát (`[{id, zobraz}]`); nesprávne tvary a opakované id sa zahodia. null = nenastavené.
+     * @return list<array{id:string, zobraz:bool}>|null
+     */
+    public static function sekcieZDat(mixed $data): ?array
+    {
+        if (!is_array($data) || !array_is_list($data)) {
+            return null;
+        }
+        $von = [];
+        $videne = [];
+        foreach ($data as $p) {
+            if (is_array($p) && is_string($p['id'] ?? null) && self::jeIdSekcie($p['id']) && !isset($videne[$p['id']])) {
+                $videne[$p['id']] = true;
+                $von[] = ['id' => $p['id'], 'zobraz' => ($p['zobraz'] ?? true) !== false];
+            }
+        }
+        return $von === [] ? null : $von;
+    }
+
+    /**
+     * Konečné poradie blokov stránky: pevné bloky (úvodný panel) ostanú na svojich miestach, ostatné sa uložia do
+     * ostatných miest podľa nastavenia.
+     * @param list<array{id:string, zobraz:bool}> $nastavenie
+     * @return list<array{id:string, pevna:bool, zobraz:bool, text:string}>|null
+     */
+    private static function usporiadaj(string $obsah, array $nastavenie): ?array
+    {
+        $r = self::rozloz($obsah);
+        $ids = self::idSekcii($obsah);
+        if ($r === null || $ids === []) {
+            return null;
+        }
+        $podlaId = [];
+        foreach ($r['bloky'] as $b) {
+            $podlaId[$b['id']] = $b;
+        }
+        $poradie = self::zlucSekcie($ids, $nastavenie);
+        $von = [];
+        $i = 0;
+        foreach ($r['bloky'] as $b) {
+            if ($b['pevna']) {
+                $von[] = ['id' => $b['id'], 'pevna' => true, 'zobraz' => true, 'text' => $b['text']];
+                continue;
+            }
+            $s = $poradie[$i++];
+            $von[] = ['id' => $s['id'], 'pevna' => false, 'zobraz' => $s['zobraz'], 'text' => $podlaId[$s['id']]['text']];
+        }
+        return $von;
+    }
+
+    /**
+     * Preusporiada a skryje sekcie šablóny podľa nastavenia. Skrytá sekcia dostane atribút `hidden` (`styly.css` ju
+     * schová cez display:none) a ostáva v HTML, lebo skripty stránok (uvod.js, pretek.js) plnia prvky podľa id
+     * a bez nich by spadli. Pri nezmenenom poradí a všetkých viditeľných sekciách vráti text bajtovo rovnaký.
+     * @param list<array{id:string, zobraz:bool}> $nastavenie
+     */
+    public static function sekcie(string $obsah, array $nastavenie): string
+    {
+        $bloky = self::usporiadaj($obsah, $nastavenie);
+        $r = self::rozloz($obsah);
+        if ($bloky === null || $r === null) {
+            return $obsah;
+        }
+        $von = $r['pred'];
+        foreach ($bloky as $b) {
+            $von .= $b['zobraz'] ? $b['text'] : (string) preg_replace('~<section\b([^>]*)>~', '<section$1 hidden>', $b['text'], 1);
+        }
+        return $von . $r['zadok'] . $r['po'];
+    }
+
+    /**
+     * Poradie sekcií stránky pre náhľad v administrácii (vrátane pevného úvodného panelu).
+     * @param list<array{id:string, zobraz:bool}> $nastavenie
+     * @return list<array{id:string, pevna:bool, zobraz:bool}>
+     */
+    public static function nahladPoradia(string $obsah, array $nastavenie): array
+    {
+        return array_map(static fn (array $b): array => ['id' => $b['id'], 'pevna' => $b['pevna'], 'zobraz' => $b['zobraz']],
+            self::usporiadaj($obsah, $nastavenie) ?? []);
+    }
+
+    /**
+     * Položky menu, ktoré vedú na kotvu (`#id`) skrytej sekcie hlavnej stránky webu: po zverejnení by odkaz nikam neskočil.
+     * Vlastné odkazy sa nekontrolujú.
+     * @param array<string, list<string>> $skryte web => id skrytých sekcií jeho hlavnej stránky
+     * @param array<string, list<array<string, string>>> $menu web, v ktorého menu položka je => položky menu
+     * @param array<string, string> $nazvyWebov kľúč webu => názov
+     * @return list<string>
+     */
+    public static function kotvyNaSkryte(array $skryte, array $menu, array $nazvyWebov): array
+    {
+        $von = [];
+        foreach ($menu as $webMenu => $polozky) {
+            foreach ($polozky as $p) {
+                $typ = $p['typ'] ?? 'stranka';
+                if ($typ === 'odkaz' || !isset(self::STRANKY[$p['stranka']])) {
+                    continue;
+                }
+                [$web, $cesta, $sk] = self::STRANKY[$p['stranka']];
+                $cast = explode('#', $cesta, 2);
+                $kotva = $typ === 'kotva' ? ($p['kotva'] ?? '') : ($cast[1] ?? '');
+                if ($cast[0] === '' && $kotva !== '' && in_array($kotva, $skryte[$web] ?? [], true)) {
+                    $von[] = 'Menu webu „' . ($nazvyWebov[$webMenu] ?? $webMenu) . '“: položka „' . (($p['sk'] ?? '') !== '' ? $p['sk'] : $sk)
+                        . '“ vedie na skrytú sekciu „' . (self::NAZVY_SEKCII[$kotva] ?? $kotva) . '“ na hlavnej stránke webu „'
+                        . ($nazvyWebov[$web] ?? $web) . '“, takže po kliknutí nikam neskočí.';
+                }
+            }
+        }
+        return $von;
+    }
+
     /** @param array<string, mixed> $p */
     public static function jePrazdna(array $p): bool
     {

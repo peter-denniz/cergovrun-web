@@ -25,6 +25,8 @@ final class Nastavenia
     public const ENTITA = 'nastavenia';
     public const KLUC_MENU = 'vzhlad.menu.';
     public const KLUC_PATIKA = 'vzhlad.patika';
+    /** `vzhlad.sekcie.<web>`: JSON zoznam {id, zobraz} sekcií hlavnej stránky webu v zobrazenom poradí. */
+    public const KLUC_SEKCIE = 'vzhlad.sekcie.';
 
     /** @param Closure(): DateTimeImmutable $teraz */
     public function __construct(private readonly PDO $db, private readonly Closure $teraz)
@@ -36,6 +38,20 @@ final class Nastavenia
     {
         $t = $this->hodnota(self::KLUC_MENU . $web);
         return $t === null ? null : Vzhlad::menuZDat(json_decode($t, true));
+    }
+
+    /** @return list<array{id:string, zobraz:bool}>|null null = nenastavené (poradie a viditeľnosť zo šablóny) */
+    public function sekcie(string $web): ?array
+    {
+        $t = $this->hodnota(self::KLUC_SEKCIE . $web);
+        return $t === null ? null : Vzhlad::sekcieZDat(json_decode($t, true));
+    }
+
+    /** Uloží sekcie hlavnej stránky webu; null = vrátiť poradie zo šablóny. @param list<array{id:string, zobraz:bool}>|null $sekcie */
+    public function ulozSekcie(string $web, ?array $sekcie, ?int $kto): void
+    {
+        self::overWeb($web);
+        $this->nastav(self::KLUC_SEKCIE . $web, $sekcie === null ? null : self::json($sekcie), 'sekcie', $kto, 'Sekcie: ' . $web);
     }
 
     /** @return array<string, mixed>|null */
@@ -89,7 +105,7 @@ final class Nastavenia
             throw new DomainException('Tento záznam sa nedá vrátiť.');
         }
         $kluc = (string) $r['kluc'];
-        if ($kluc !== self::KLUC_PATIKA && !str_starts_with($kluc, self::KLUC_MENU)) {
+        if ($kluc !== self::KLUC_PATIKA && !str_starts_with($kluc, self::KLUC_MENU) && !str_starts_with($kluc, self::KLUC_SEKCIE)) {
             throw new DomainException('Neznáme nastavenie.');
         }
         $this->nastav($kluc, $pred['hodnota'], (string) $r['typ'], $kto, (string) $r['nazov'], 'vratenie', $hid);
@@ -112,6 +128,8 @@ final class Nastavenia
                 $von['patika'] = Vzhlad::patikaZDat($data);
             } elseif (str_starts_with($kluc, self::KLUC_MENU) && Vzhlad::menuZDat($data) !== null) {
                 $von['menu'][substr($kluc, strlen(self::KLUC_MENU))] = Vzhlad::menuZDat($data);
+            } elseif (str_starts_with($kluc, self::KLUC_SEKCIE) && Vzhlad::sekcieZDat($data) !== null) {
+                $von['sekcie'][substr($kluc, strlen(self::KLUC_SEKCIE))] = Vzhlad::sekcieZDat($data);
             }
         }
         return $von;
@@ -180,6 +198,37 @@ final class Nastavenia
             $chyby[] = 'Menu musí mať aspoň jednu položku (alebo použite „Vrátiť pôvodné menu“).';
         }
         return [$polozky, $chyby];
+    }
+
+    /**
+     * Sekcie z formulára: POST pole `sekcia` = list [id, zobraz]. Každá sekcia stránky musí byť presne raz, neznáme
+     * alebo opakované id je chyba. Zaškrtnutie „Zobraziť“ = kľúč `zobraz` je prítomný.
+     * @param list<string> $platne id sekcií stránky (Vzhlad::idSekcii)
+     * @return array{0: list<array{id:string, zobraz:bool}>, 1: list<string>}
+     */
+    public static function overSekcie(mixed $riadky, array $platne): array
+    {
+        $sekcie = [];
+        $chyby = [];
+        $videne = [];
+        foreach (is_array($riadky) ? array_values($riadky) : [] as $r) {
+            $id = is_array($r) && is_string($r['id'] ?? null) ? $r['id'] : '';
+            $nazov = Vzhlad::NAZVY_SEKCII[$id] ?? $id;
+            if (!in_array($id, $platne, true)) {
+                $chyby[] = 'Sekcia „' . mb_substr($nazov, 0, 40) . '“ na tejto stránke neexistuje.';
+            } elseif (isset($videne[$id])) {
+                $chyby[] = "Sekcia „{$nazov}“ je vo formulári dvakrát.";
+            } else {
+                $videne[$id] = true;
+                $sekcie[] = ['id' => $id, 'zobraz' => is_array($r) && isset($r['zobraz'])];
+            }
+        }
+        foreach ($platne as $id) {
+            if (!isset($videne[$id]) && $chyby === []) {
+                $chyby[] = 'Vo formulári chýba sekcia „' . (Vzhlad::NAZVY_SEKCII[$id] ?? $id) . '“, načítajte stránku znova.';
+            }
+        }
+        return [$sekcie, $chyby];
     }
 
     /**

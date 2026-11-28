@@ -16,9 +16,12 @@ final class SablonaVzhladu
      * @param list<string> $chybyPatika
      * @param list<array{id:int, kedy:string, kto:string, akcia:string, nazov:string}> $historiaMenu
      * @param list<array{id:int, kedy:string, kto:string, akcia:string, nazov:string}> $historiaPatika
+     * @param array{riadky:list<array{id:string, zobraz:bool}>, nahlad:list<array{id:string, pevna:bool, zobraz:bool}>, nastavene:bool,
+     *   chyby:list<string>, info:string, upozornenia:list<string>, historia:list<array{id:int, kedy:string, kto:string, akcia:string, nazov:string}>}|null $sekcie
+     *   sekcie hlavnej stránky webu (null = web nemá sekcie, ktoré sa dajú meniť)
      */
     public static function stranka(string $cesta, string $csrf, array $weby, string $web, array $riadky, bool $menuNastavene, array $chybyMenu,
-        string $infoMenu, array $patika, bool $patikaNastavena, array $chybyPatika, array $historiaMenu, array $historiaPatika): string
+        string $infoMenu, array $patika, bool $patikaNastavena, array $chybyPatika, array $historiaMenu, array $historiaPatika, ?array $sekcie = null): string
     {
         $e = Sablony::e(...);
         $vyber = '<nav class="listy" aria-label="Web">';
@@ -38,6 +41,7 @@ final class SablonaVzhladu
             . self::chyby($chybyMenu) . Sablony::sprava($infoMenu)
             . self::menu($cesta, $csrf, $web, $riadky)
             . self::historia($cesta, $csrf, $web, 'Zmeny menu', $historiaMenu)
+            . ($sekcie === null ? '' : self::sekcie($cesta, $csrf, $web, $weby[$web] ?? $web, $sekcie))
             . '<h2>Pätička (spoločná pre všetky tri weby)</h2>'
             . '<p class="male">' . ($patikaNastavena ? 'Pätička je nastavená tu.' : 'Zatiaľ sa používajú pätičky zo šablón.')
             . ' Ak vyplníte aspoň jedno pole, nahradí pätičky na všetkých weboch; všetko prázdne = pôvodné pätičky. Adresy musia začínať http:// alebo https://.</p>'
@@ -92,6 +96,58 @@ final class SablonaVzhladu
             . '<div class="tlacidla"><button type="submit" name="akcia" value="pridat"' . (count($riadky) >= Vzhlad::MAX_POLOZIEK ? ' disabled' : '') . '>+ Pridať položku</button>'
             . '<button type="submit" name="akcia" value="uloz" class="hlavne">Uložiť a zverejniť menu</button>'
             . '<button type="submit" name="akcia" value="reset" class="nebezpecne">Vrátiť pôvodné menu zo šablóny</button></div></form>';
+    }
+
+    /** Názov sekcie po slovensky; úvodný panel a neznáme id majú vlastný text. */
+    private static function nazovSekcie(string $id): string
+    {
+        return $id === Vzhlad::SEKCIA_PEVNA ? 'Úvodný panel (nadpis a úvod stránky)' : (Vzhlad::NAZVY_SEKCII[$id] ?? $id);
+    }
+
+    /**
+     * Sekcie hlavnej stránky: poradie ↑ ↓ (tlačidlá, bez JavaScriptu), zaškrtnutie Zobraziť a náhľad poradia.
+     * @param array<string, mixed> $m model, pozri stranka()
+     */
+    private static function sekcie(string $cesta, string $csrf, string $web, string $nazovWebu, array $m): string
+    {
+        $e = Sablony::e(...);
+        $h = '<h2 id="sekcie">Sekcie hlavnej stránky: ' . $e($nazovWebu) . '</h2>'
+            . '<p class="male">' . ($m['nastavene'] ? 'Poradie a viditeľnosť sú nastavené tu.' : 'Zatiaľ platí poradie zo šablóny, všetky sekcie sú vidieť.')
+            . ' Šípky ↑ ↓ menia poradie len vo formulári (na web ide až po uložení), „Obnoviť náhľad“ prepočíta náhľad po zmene zaškrtnutia.'
+            . ' Skrytá sekcia sa na webe nezobrazí, ale ostane v zdrojovom kóde stránky. Úvodný panel s nadpisom ostáva vždy prvý a viditeľný.'
+            . ' Zmena sa na webe prejaví po uložení a zverejnení.</p>'
+            . self::chyby($m['chyby']) . Sablony::sprava($m['info']);
+        $h .= '<form class="editor" method="post" action="' . $e($cesta) . '?a=vzhlad_sekcie#sekcie">' . Sablony::csrf($csrf)
+            . '<input type="hidden" name="web" value="' . $e($web) . '">'
+            . '<button type="submit" name="akcia" value="uloz" tabindex="-1" aria-hidden="true" style="position:absolute;left:-9999px">Uložiť</button>'
+            . '<ol class="sekcie">';
+        $posledny = count($m['riadky']) - 1;
+        foreach ($m['riadky'] as $i => $r) {
+            $n = $e(self::nazovSekcie($r['id']));
+            $h .= '<li><span class="nazov">' . $n . '</span>'
+                . '<input type="hidden" name="sekcia[' . $i . '][id]" value="' . $e($r['id']) . '">'
+                . '<label class="zaskrtnutie"><input type="checkbox" name="sekcia[' . $i . '][zobraz]" value="1"' . ($r['zobraz'] ? ' checked' : '')
+                . ' aria-label="Zobraziť sekciu ' . $n . '"> Zobraziť</label>'
+                . '<span class="nastroje">'
+                . '<button type="submit" name="akcia" value="hore:' . $i . '"' . ($i === 0 ? ' disabled' : '') . ' aria-label="Posunúť sekciu ' . $n . ' vyššie">↑</button>'
+                . '<button type="submit" name="akcia" value="dole:' . $i . '"' . ($i === $posledny ? ' disabled' : '') . ' aria-label="Posunúť sekciu ' . $n . ' nižšie">↓</button>'
+                . '</span></li>';
+        }
+        $h .= '</ol>';
+        if ($m['upozornenia'] !== []) {
+            $h .= '<div class="upozornenie" role="status"><p>Pozor, odkaz v menu bude ukazovať na skrytú sekciu:</p><ul>'
+                . implode('', array_map(static fn (string $u): string => '<li>' . Sablony::e($u) . '</li>', $m['upozornenia'])) . '</ul>'
+                . '<p class="male">Menu upravíte vyššie (Vzhľad webu, Menu). Skrytie sa dá uložiť aj tak.</p></div>';
+        }
+        $h .= '<h3>Náhľad poradia na webe</h3><ol class="nahlad-poradia">';
+        foreach ($m['nahlad'] as $b) {
+            $n = $e(self::nazovSekcie($b['id']));
+            $h .= '<li>' . ($b['zobraz'] ? $n : '<s>' . $n . '</s> (skrytá)') . ($b['pevna'] ? ' (pevné miesto)' : '') . '</li>';
+        }
+        return $h . '</ol><div class="tlacidla"><button type="submit" name="akcia" value="nahlad">Obnoviť náhľad</button>'
+            . '<button type="submit" name="akcia" value="uloz" class="hlavne">Uložiť a zverejniť poradie sekcií</button>'
+            . '<button type="submit" name="akcia" value="reset" class="nebezpecne">Vrátiť pôvodné poradie zo šablóny</button></div></form>'
+            . self::historia($cesta, $csrf, $web, 'Zmeny poradia sekcií', $m['historia']);
     }
 
     /** @param array<string, mixed> $p */

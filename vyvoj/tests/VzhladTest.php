@@ -489,7 +489,7 @@ final class VzhladTest extends DbTestCase
         self::assertSame(200, $o->status);
         self::assertStringContainsString('Menu webu: Klub', $o->telo);
         self::assertStringContainsString('zo šablóny', $o->telo);
-        self::assertSame(3, substr_count($o->telo, 'name="csrf"'), 'odhlásenie, formulár menu a formulár pätičky');
+        self::assertSame(4, substr_count($o->telo, 'name="csrf"'), 'odhlásenie, formulár menu, formulár sekcií a formulár pätičky');
         self::assertStringContainsString('value="O klube"', $o->telo);
         self::assertStringContainsString('aria-current="page"', $o->telo);
         // iný web, neznámy web = prvý

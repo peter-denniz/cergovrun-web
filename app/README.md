@@ -43,6 +43,7 @@ Otvor `http://127.0.0.1:8080/admin/` (zverejnený web: `http://127.0.0.1:8080/we
 4. **Výzvy:** názov a text výzvy, „aktívna“ → Uložiť a zverejniť; nadpis aj text sa zmenia v upútavke na úvode a na `vyzvy/` (text pod nadpisom). Rebríček je lokálne
    prázdny (záznamy pribudnú až cez API so Stravou); Skryť/Zmazať pokrývajú testy.
 5. **Vzhľad webu:** menu má každý web vlastné (klub, Beh hrebeňom, Umirak); ↑ ↓ menia poradie len vo formulári, na web ide po „Uložiť a zverejniť menu“; zaškrtnutím „na všetkých troch weboch“ sa uloží všade (EN názvy iných webov ostanú). Spoločná pätička → uložiť → web; „Vrátiť pôvodné“ vráti šablónu.
+   **Sekcie hlavnej stránky** (na tej istej obrazovke, každý web zvlášť): ↑ ↓ menia poradie sekcií, „Zobraziť“ ich skryje, „Obnoviť náhľad“ ukáže výsledné poradie; na web ide po „Uložiť a zverejniť poradie sekcií“. Úvodný panel s nadpisom ostáva vždy prvý. Skrytá sekcia ostane v kóde stránky (atribút `hidden`). Ak menu odkazuje na skrytú sekciu (napr. „Preteky“ = `#preteky`), obrazovka na to upozorní. Poradie je len v PHP generátore (`zostav.py` ho nepozná, bez nastavenia je výstup rovnaký).
 6. **História, Zálohy:** Vrátiť zmenu článku, Zálohovať teraz, Stiahnuť.
 7. **Používatelia:** pozvať redaktora (odkaz v `vyvoj\posta\posta.txt`), prihlásiť ho – menu bez Používateľov, Pretekov a Vzhľadu.
 
