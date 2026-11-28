@@ -34,5 +34,13 @@
    {"vystup": "index.html", "titul": "Čergovský umirak · Čergovrun", "popis": "Čergovský umirak: horský beh v pohorí Čergov. Trať, propozície, harmonogram, výsledky a traťové rekordy.", "sablona": "pretek/pretek.html", "css": ["pretek/pretek.css"], "rozsah": "v-pretek", "js": ["pretek/pretek.js"]},
    {"vystup": "404.html", "titul": "Stránka sa nenašla · Čergovrun", "popis": "Stránka sa nenašla.", "sablona": "404.html", "chyba": true}
   ]
+ },
+ "_pretek": {
+  "_popis": "Šablóna pretekov pridaných v administrácii (pretek v data/preteky.json, ktorého slug nie je kľúčom webu tu). Taký pretek je web v podpriečinku webu klub: <priečinok klubu>/<slug>/, adresa = adresa klubu + <slug>/, s vlastnou kópiou spolocne/ a data/, bez 404 (platí 404 klubu). titul = názov preteku + ' · Čergovrun', popis = popis preteku. zostav.py aj PHP generátor.",
+  "obrazok": "klub galeria/bezec-listie.jpg",
+  "stranky": [
+   {"vystup": "index.html", "sablona": "pretek/pretek.html", "css": ["pretek/pretek.css"], "rozsah": "v-pretek", "js": ["pretek/pretek.js"]}
+  ],
+  "en": {"vystup": "en/index.html", "sablona": "pretek/pretek.html", "css": ["pretek/pretek.css"], "rozsah": "v-pretek", "js": ["pretek/pretek.js"], "data": ["preteky"]}
  }
 }

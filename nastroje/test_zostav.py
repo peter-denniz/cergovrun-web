@@ -176,5 +176,77 @@ class TestSpoj(unittest.TestCase):
                 zostav.spoj(hotove, weby, Path(d))
 
 
+def zdroj_s_pretekom(koren: Path, slug="jarny-beh", trasa="umirak") -> Path:
+    """Kópia šablón a dát repa s tretím pretekom (pridaným v administrácii) v data/preteky.json."""
+    import shutil
+    for p in ("spolocne", "stranky", "data", "galeria"):
+        shutil.copytree(zostav.KOREN / p, koren / p)
+    for p in ("weby.json", "weby.netlify.json"):
+        shutil.copy(zostav.KOREN / p, koren / p)
+    cesta = koren / "data" / "preteky.json"
+    preteky = json.loads(cesta.read_text(encoding="utf-8"))
+    novy = dict(preteky[1], slug=slug, nazov="Jarný beh <Čergov>", popis="Jarný beh & spol.", hlavny=False, trasa=trasa)
+    cesta.write_text(json.dumps(preteky + [novy], ensure_ascii=False, indent=1), encoding="utf-8")
+    return koren
+
+
+class TestNovyPretek(unittest.TestCase):
+    """Pretek pridaný v administrácii (slug nie je kľúč webu) = web v podpriečinku klubu cergovrun.sk/<slug>/."""
+
+    def test_slug(self):
+        for ok in ("ab", "jarny-beh", "beh-2027", "a" * 40):
+            self.assertTrue(zostav.je_slug(ok), ok)
+        for zly in ("a", "a" * 41, "-ab", "ab-", "a--b", "../x", "a/b", "a\\b", "Ab", "jarný", "", None, 5, ".."):
+            self.assertFalse(zostav.je_slug(zly), zly)
+
+    def test_neplatny_slug_v_datach_je_chyba(self):
+        stranky = zostav.nacitaj(zostav.KOREN / "stranky" / "stranky.json")
+        with self.assertRaises(ValueError):
+            zostav.nove_preteky(stranky, [{"slug": "../klub"}])
+        with self.assertRaises(ValueError):
+            zostav.nove_preteky(stranky, [{"slug": "_pretek"}])
+        with self.assertRaises(ValueError):
+            zostav.nove_preteky(stranky, [{"slug": "xy"}, {"slug": "xy"}])
+        self.assertEqual(zostav.nove_preteky(stranky, [{"slug": "hreben"}, {"slug": "umirak"}]), [])
+
+    def test_podpriecinok_klubu(self):
+        with tempfile.TemporaryDirectory() as d:
+            zdroj = zdroj_s_pretekom(Path(d) / "zdroj")
+            hotove = zostav.zostav(Path(d) / "von", zdroj=zdroj)
+            self.assertEqual(set(hotove), {"klub", "hreben", "umirak"})
+            web = hotove["klub"] / "jarny-beh"
+            text = (web / "index.html").read_text(encoding="utf-8")
+            self.assertIn('data-web="jarny-beh"', text)
+            self.assertIn("<title>Jarný beh &lt;Čergov&gt; · Čergovrun</title>", text)
+            self.assertIn('content="Jarný beh &amp; spol."', text)
+            self.assertIn('<meta property="og:url" content="https://cergovrun.sk/jarny-beh/">', text)
+            self.assertNotIn("<base", text)  # vlastné kópie spoločných súborov, relatívne cesty od priečinka preteku
+            for p in ("spolocne/styly.css", "spolocne/obsah.js", "data/preteky.json", "stranky/pretek/pretek.js", "stranky/pretek/pretek.css"):
+                self.assertTrue((web / p).is_file(), p)
+            self.assertFalse((web / "404.html").exists())
+            self.assertFalse((web / ".htaccess").exists())
+            self.assertTrue((hotove["klub"] / ".htaccess").exists())
+            weby = json.loads(re.search(r'id="data-weby">(.*?)</script>', text).group(1))
+            self.assertEqual(weby["jarny-beh"]["adresa"], "https://cergovrun.sk/jarny-beh/")
+            # adresa je vo všetkých weboch (úvod klubu a prepínač pretekov na ňu odkazujú)
+            self.assertIn('"jarny-beh": {"adresa": "https://cergovrun.sk/jarny-beh/"}', (hotove["hreben"] / "index.html").read_text(encoding="utf-8"))
+            self.assertIn("https://cergovrun.sk/jarny-beh/", (hotove["klub"] / "index.html").read_text(encoding="utf-8"))
+
+    def test_netlify_spoj(self):
+        with tempfile.TemporaryDirectory() as d:
+            zdroj = zdroj_s_pretekom(Path(d) / "zdroj")
+            weby = zostav.nacitaj(zdroj / "weby.netlify.json")
+            hotove = zostav.zostav(Path(d) / "_weby", zdroj=zdroj, weby=weby)
+            koren = zostav.spoj(hotove, weby, Path(d) / "von")["cergovrun.netlify.app"]
+            text = (koren / "jarny-beh" / "index.html").read_text(encoding="utf-8")
+            self.assertIn('content="https://cergovrun.netlify.app/jarny-beh/"', text)
+
+    def test_kolizia_s_priecinkom_klubu(self):
+        with tempfile.TemporaryDirectory() as d:
+            zdroj = zdroj_s_pretekom(Path(d) / "zdroj", slug="novinky")
+            with self.assertRaises(FileExistsError):
+                zostav.zostav(Path(d) / "von", zdroj=zdroj)
+
+
 if __name__ == "__main__":
     unittest.main()

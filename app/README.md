@@ -44,8 +44,9 @@ Otvor `http://127.0.0.1:8080/admin/` (zverejnený web: `http://127.0.0.1:8080/we
    prázdny (záznamy pribudnú až cez API so Stravou); Skryť/Zmazať pokrývajú testy.
 5. **Vzhľad webu:** menu má každý web vlastné (klub, Beh hrebeňom, Umirak); ↑ ↓ menia poradie len vo formulári, na web ide po „Uložiť a zverejniť menu“; zaškrtnutím „na všetkých troch weboch“ sa uloží všade (EN názvy iných webov ostanú). Spoločná pätička → uložiť → web; „Vrátiť pôvodné“ vráti šablónu.
    **Sekcie hlavnej stránky** (na tej istej obrazovke, každý web zvlášť): ↑ ↓ menia poradie sekcií, „Zobraziť“ ich skryje, „Obnoviť náhľad“ ukáže výsledné poradie; na web ide po „Uložiť a zverejniť poradie sekcií“. Úvodný panel s nadpisom ostáva vždy prvý. Skrytá sekcia ostane v kóde stránky (atribút `hidden`). Ak menu odkazuje na skrytú sekciu (napr. „Preteky“ = `#preteky`), obrazovka na to upozorní. Poradie je len v PHP generátore (`zostav.py` ho nepozná, bez nastavenia je výstup rovnaký).
-6. **História, Zálohy:** Vrátiť zmenu článku, Zálohovať teraz, Stiahnuť.
-7. **Používatelia:** pozvať redaktora (odkaz v `vyvoj\posta\posta.txt`), prihlásiť ho – menu bez Používateľov, Pretekov a Vzhľadu.
+6. **Nový pretek** (Preteky › + Nový pretek, admin): názov, adresa (z názvu bez diakritiky), kópia existujúceho preteku alebo prázdna šablóna, trasa → vznikne **koncept** (na webe nie je). V editore doplniť texty (aj kartu na úvode klubu a EN) → Zverejniť → web preteku je v podpriečinku klubu `web/cergovrun.sk/<adresa>/` (nie subdoména), na úvode klubu pribudne karta a v prepínači pretekov odkaz. „Skryť z webu“ vráti pretek na koncept; „Zmazať pretek“ len hlavný admin so zaškrtnutím (ostane v Histórii). Beh hrebeňom a Umirak sa skryť ani zmazať nedajú. Novú trať na mape (trate.json) admin zatiaľ nevie pridať, vyberá sa z existujúcich.
+7. **História, Zálohy:** Vrátiť zmenu článku, Zálohovať teraz, Stiahnuť.
+8. **Používatelia:** pozvať redaktora (odkaz v `vyvoj\posta\posta.txt`), prihlásiť ho – menu bez Používateľov, Pretekov a Vzhľadu.
 
 Lokálne obmedzenia: MySQL namiesto MariaDB, bez rozšírenia sodium, e-maily len do súboru, záloha bez cronu, Strava/API Výziev nie je
 pripojené. Overené v prehliadači 28. 11. 2026 (orchestrátor): všetky obrazovky admina na 800 px a 375 px (bez vodorovného posúvania),

@@ -19,6 +19,8 @@ ZNACKA = re.compile(r"\{\{([^{}]*)\}\}")
 KOMENTAR = re.compile(r"/\*.*?\*/", re.S)
 # selektory, ktoré v podstránke nesmú platiť (premenné a základ berie stránka zo spoločných štýlov)
 KORENOVE = re.compile(r"^(:root|html|body)\b")
+SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+SABLONA_PRETEKU = "_pretek"
 
 
 def nacitaj(cesta: Path):
@@ -127,21 +129,65 @@ def stranka(ram: str, web: str, s: dict, weby: dict, zdroj: Path, obrazok: str =
     return dopln(ram, hodnoty, weby)
 
 
+def je_slug(slug) -> bool:
+    """Slug preteku pridaného v administrácii: 2–40 znakov a-z, 0-9 a pomlčky medzi nimi (bez ../, /, \\)."""
+    return isinstance(slug, str) and 2 <= len(slug) <= 40 and SLUG.fullmatch(slug) is not None
+
+
+def nove_preteky(stranky: dict, preteky: list) -> list:
+    """Preteky z data/preteky.json, ktorých slug nie je kľúčom webu v stranky.json (pridané v administrácii).
+    Vráti [(slug, pretek)] v poradí dát; neplatný alebo opakovaný slug je chyba."""
+    if "klub" not in stranky or SABLONA_PRETEKU not in stranky:
+        return []
+    von, videne = [], set()
+    for p in preteky:
+        slug = p.get("slug") if isinstance(p, dict) else None
+        if isinstance(slug, str) and slug in stranky and not slug.startswith("_"):
+            continue
+        if not je_slug(slug) or slug in videne:
+            raise ValueError(f"neplatný slug nového preteku: {slug!r}")
+        videne.add(slug)
+        von.append((slug, p))
+    return von
+
+
+def web_noveho_preteku(stranky: dict, slug: str, pretek: dict) -> dict:
+    """Konfigurácia webu nového preteku zo šablóny _pretek: priečinok v priečinku klubu, titul a popis z dát."""
+    sablona = stranky[SABLONA_PRETEKU]
+    nazov = str(pretek.get("nazov") or slug)
+    popis = str(pretek.get("popis") or nazov)
+    return {
+        "priecinok": stranky["klub"]["priecinok"] + "/" + slug,
+        "subory": [],
+        "obrazok": sablona.get("obrazok", ""),
+        "stranky": [{**s, "titul": f"{nazov} · Čergovrun", "popis": popis} for s in sablona["stranky"]],
+        "vnoreny": True,
+    }
+
+
 def zostav(ciel: Path = KOREN / "dist", nahlad: bool = False, zdroj: Path = KOREN, weby: dict | None = None) -> dict:
-    """Zostaví všetky weby. Vráti {kľúč webu: priečinok}."""
+    """Zostaví všetky weby. Vráti {kľúč webu: priečinok} (bez nových pretekov, tie sú v priečinku klubu)."""
     zdroj, ciel = Path(zdroj), Path(ciel)
     stranky = nacitaj(zdroj / "stranky" / "stranky.json")
     weby = weby if weby is not None else nacitaj(zdroj / "weby.json")
     if nahlad:
         weby = adresy_nahladu(weby, stranky)
+    # preteky pridané v administrácii: web v podpriečinku klubu, adresa = adresa klubu + <slug>/
+    nove = nove_preteky(stranky, nacitaj(zdroj / "data" / "preteky.json"))
+    if nove:
+        weby = dict(weby)
+        for slug, _ in nove:
+            weby[slug] = {"adresa": weby["klub"]["adresa"] + slug + "/"}
+    vsetky = [(w, c) for w, c in stranky.items() if not w.startswith("_")]
+    vsetky += [(slug, web_noveho_preteku(stranky, slug, p)) for slug, p in nove]
     ram = (zdroj / "spolocne" / "ram.html").read_text(encoding="utf-8")
     hotove = {}
-    for web, conf in stranky.items():
-        if web.startswith("_"):
-            continue
+    for web, conf in vsetky:
         if web not in weby:
             raise KeyError(f"web {web} nie je vo weby.json")
         von = ciel / conf["priecinok"]
+        if conf.get("vnoreny") and von.exists():
+            raise FileExistsError(f"pretek {web}: priečinok {conf['priecinok']} už obsadil web klubu")
         if von.exists():
             shutil.rmtree(von)
         shutil.copytree(zdroj / "spolocne", von / "spolocne", ignore=shutil.ignore_patterns("ram.html"))
@@ -160,7 +206,8 @@ def zostav(ciel: Path = KOREN / "dist", nahlad: bool = False, zdroj: Path = KORE
             if s.get("chyba"):
                 # Apache (Websupport) vráti pri neexistujúcej adrese túto stránku; Netlify berie 404.html sám
                 zapis(von / ".htaccess", f"ErrorDocument 404 /{s['vystup']}\n")
-        hotove[web] = von
+        if not conf.get("vnoreny"):
+            hotove[web] = von
     return hotove
 
 
@@ -196,12 +243,14 @@ def main():
     ap.add_argument("--nahlad", action="store_true", help="adresy webov na localhost (pre nahlad.py)")
     ap.add_argument("--adresy", help="iný súbor s adresami namiesto weby.json (napr. weby.netlify.json)")
     ap.add_argument("--spoj", action="store_true", help="weby na jednej doméne spojí do ciel/<doména>/")
+    ap.add_argument("--zdroj", default=str(KOREN), help="iný koreň so stranky/, spolocne/, data/, weby.json (testy)")
     a = ap.parse_args()
+    zdroj = Path(a.zdroj)
     weby = nacitaj(KOREN / a.adresy) if a.adresy else None
     ciel = Path(a.ciel)
-    hotove = zostav(ciel / "_weby" if a.spoj else ciel, a.nahlad, weby=weby)
+    hotove = zostav(ciel / "_weby" if a.spoj else ciel, a.nahlad, zdroj=zdroj, weby=weby)
     if a.spoj:
-        weby = weby or nacitaj(KOREN / "weby.json")
+        weby = weby or nacitaj(zdroj / "weby.json")
         for domena, von in spoj(hotove, weby, ciel).items():
             print(f"{domena:30} {von}")
         shutil.rmtree(ciel / "_weby")

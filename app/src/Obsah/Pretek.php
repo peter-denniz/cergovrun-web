@@ -62,6 +62,13 @@ final class Pretek
     public const ARCHIV = ['rocnik', 'datum', 'v_cieli', 'vitaz_meno', 'vitaz_cas', 'vitazka_meno', 'vitazka_cas', 'vysledky'];
 
     /**
+     * Karta preteku na úvode klubu (`karta`, krok 5 úprav): čísla (hodnota, popis), zvýraznenie (pole => najviac znakov)
+     * a výsledky (rok, adresa). Upraví sa len keď formulár pole `karta` poslal.
+     */
+    public const KARTA_CISLA = 4;
+    public const KARTA_ZVYRAZNENIE = ['nadpis' => 80, 'meno' => 80, 'doplnok' => 80, 'cas' => 20, 'tempo' => 40];
+
+    /**
      * Overí formulár a vráti [data, data_en, model, chyby]. Pri chybách je data null.
      * data_en je null, keď pretek nemá anglickú verziu ($en = false) alebo sa nemá meniť.
      *
@@ -70,11 +77,23 @@ final class Pretek
      * @param list<string> $gpxSubory povolené cesty GPX z knižnice (media/subory/…)
      * @return array{0: array<string, mixed>|null, 1: array<string, mixed>|null, 2: array<string, mixed>, 3: array<string, string>}
      */
-    public static function zFormulara(array $form, array $povodne, bool $en, array $gpxSubory): array
+    public static function zFormulara(array $form, array $povodne, bool $en, array $gpxSubory, array $trasy = []): array
     {
         $model = self::model($form);
         $chyby = [];
         $data = $povodne;
+        // trasa (mapa a profil z trate.json): mení sa len na známu trasu; prázdna = bez zmeny
+        $trasa = trim($model['sk']['trasa']);
+        if ($trasa !== '' && $trasa !== ($povodne['trasa'] ?? null)) {
+            if (in_array($trasa, $trasy, true)) {
+                $data['trasa'] = $trasa;
+            } else {
+                $chyby['trasa'] = 'Vyberte trasu zo zoznamu.';
+            }
+        }
+        if ($model['karta'] !== null) {
+            $data['karta'] = self::karta($model['karta'], is_array($povodne['karta'] ?? null) ? $povodne['karta'] : [], $chyby);
+        }
 
         foreach (self::TEXTY as $k => [$max, $povinne]) {
             $v = self::overText($model['sk'][$k], $max, $povinne, $k, $chyby);
@@ -191,6 +210,15 @@ final class Pretek
                 $model['rekordy'][$kto][$pole] = $s($data['rekordy'][$kto][$pole] ?? '');
             }
         }
+        $model['sk']['trasa'] = $s($data['trasa'] ?? '');
+        $k = is_array($data['karta'] ?? null) ? $data['karta'] : [];
+        $model['karta'] = ['cisla' => [], 'zvyraznenie' => [], 'rok' => $s($k['vysledky']['rok'] ?? ''), 'url' => $s($k['vysledky']['url'] ?? '')];
+        foreach (is_array($k['cisla'] ?? null) ? $k['cisla'] : [] as $c) {
+            $model['karta']['cisla'][] = ['hodnota' => $s($c['hodnota'] ?? ''), 'popis' => $s($c['popis'] ?? '')];
+        }
+        foreach (array_keys(self::KARTA_ZVYRAZNENIE) as $p) {
+            $model['karta']['zvyraznenie'][$p] = $s($k['zvyraznenie'][$p] ?? '');
+        }
         foreach (is_array($data['archiv'] ?? null) ? $data['archiv'] : [] as $a) {
             $model['archiv'][] = [
                 'rocnik' => $s($a['rocnik'] ?? ''), 'datum' => $s($a['datum'] ?? ''), 'v_cieli' => $s($a['v_cieli'] ?? ''),
@@ -252,7 +280,53 @@ final class Pretek
             }
             $model['archiv'][] = $riadok;
         }
+        $model['sk']['trasa'] = $s($form['trasa'] ?? '');
+        $model['karta'] = null;
+        if (is_array($form['karta'] ?? null)) {
+            $k = $form['karta'];
+            $model['karta'] = ['cisla' => [], 'zvyraznenie' => [], 'rok' => $s($k['rok'] ?? ''), 'url' => $s($k['url'] ?? '')];
+            foreach (is_array($k['cisla'] ?? null) ? array_slice(array_values($k['cisla']), 0, self::KARTA_CISLA) : [] as $c) {
+                $c = is_array($c) ? $c : [];
+                $model['karta']['cisla'][] = ['hodnota' => $s($c['hodnota'] ?? ''), 'popis' => $s($c['popis'] ?? '')];
+            }
+            foreach (array_keys(self::KARTA_ZVYRAZNENIE) as $p) {
+                $model['karta']['zvyraznenie'][$p] = $s(is_array($k['zvyraznenie'] ?? null) ? ($k['zvyraznenie'][$p] ?? '') : '');
+            }
+        }
         return $model;
+    }
+
+    /**
+     * Karta z formulára; ostatné kľúče a poradie kľúčov uloženej karty ostanú (nezmenený formulár = rovnaký objekt).
+     * @param array<string, mixed> $m model karty
+     * @param array<string, mixed> $povodna
+     * @param array<string, string> $chyby
+     * @return array<string, mixed>
+     */
+    private static function karta(array $m, array $povodna, array &$chyby): array
+    {
+        $karta = $povodna;
+        $cisla = [];
+        foreach ($m['cisla'] as $i => $c) {
+            if (trim(implode('', $c)) === '') {
+                continue;
+            }
+            $cisla[] = [
+                'hodnota' => self::hodnota(trim($c['hodnota']), 't', 40, true, "karta.cisla.{$i}.hodnota", $chyby),
+                'popis' => self::hodnota(trim($c['popis']), 't', 80, true, "karta.cisla.{$i}.popis", $chyby),
+            ];
+        }
+        $karta['cisla'] = $cisla;
+        $z = is_array($povodna['zvyraznenie'] ?? null) ? $povodna['zvyraznenie'] : [];
+        foreach (self::KARTA_ZVYRAZNENIE as $p => $max) {
+            $z[$p] = self::overText($m['zvyraznenie'][$p] ?? '', $max, false, "karta.zvyraznenie.{$p}", $chyby);
+        }
+        $karta['zvyraznenie'] = $z;
+        $v = is_array($povodna['vysledky'] ?? null) ? $povodna['vysledky'] : [];
+        $v['rok'] = self::hodnota(trim($m['rok']), 'i', 0, true, 'karta.rok', $chyby);
+        $v['url'] = self::hodnota(trim($m['url']), 'u', 500, false, 'karta.url', $chyby);
+        $karta['vysledky'] = $v;
+        return $karta;
     }
 
     /**
@@ -371,6 +445,57 @@ final class Pretek
             $chyby[$kluc] = 'Text nesmie obsahovať znaky < > ani HTML entity.';
         }
         return $v;
+    }
+
+    /**
+     * Prázdna šablóna nového preteku: všetky polia, ktoré pretek.js a úvod klubu čítajú, s textami na doplnenie.
+     * Slug doplní Preteky::vytvor.
+     * @return array<string, mixed>
+     */
+    public static function prazdny(string $nazov, string $trasa, string $datum): array
+    {
+        $rok = (int) substr($datum, 0, 4);
+        $doplnit = 'Doplňte';
+        return [
+            'slug' => '', 'nazov' => $nazov, 'hlavny' => false, 'logo' => '', 'mesiac' => $doplnit, 'miesto' => 'Doplňte miesto štartu',
+            'podnadpis' => 'Doplňte mesiac · miesto', 'popis' => 'Doplňte krátky popis preteku.', 'stav' => 'Termín ročníka ' . $rok . ' doplníme.',
+            'datum' => $datum, 'trasa' => $trasa, 'gpx' => '', 'registracia' => '', 'itra' => null, 'liga' => '',
+            'cisla' => [['hodnota' => '?', 'popis' => 'km'], ['hodnota' => '?', 'popis' => 'm stúpania'], ['hodnota' => '?', 'popis' => 'časový limit']],
+            'karta' => [
+                'cisla' => [['hodnota' => '?', 'popis' => 'km'], ['hodnota' => '?', 'popis' => 'm stúpania']],
+                'zvyraznenie' => ['nadpis' => 'Traťový rekord', 'meno' => 'doplníme', 'doplnok' => (string) $rok, 'cas' => '–', 'tempo' => '–'],
+                'vysledky' => ['rok' => $rok, 'url' => ''],
+            ],
+            'obcerstvovacky' => [], 'body_na_mape' => [], 'start' => 'Štart', 'ciel' => '',
+            'propozicie' => [['nazov' => 'Trať', 'hodnota' => 'Doplňte dĺžku a prevýšenie.']],
+            'harmonogram' => [['cas' => '9:00', 'popis' => 'Doplňte harmonogram.']],
+            'doprava' => [['nazov' => 'Doprava', 'hodnota' => 'Doplňte, ako sa dostať na štart.']],
+            'rekordy' => [
+                'muzi' => ['cas' => '–', 'meno' => 'doplníme', 'klub' => '', 'rok' => $rok],
+                'zeny' => ['cas' => '–', 'meno' => 'doplníme', 'klub' => '', 'rok' => $rok],
+            ],
+            'archiv' => [],
+            'organizatori' => [['nazov' => 'Čergovrun', 'rola' => 'organizátor']],
+        ];
+    }
+
+    /**
+     * Kópia existujúceho preteku ako základ nového: nový názov, nie hlavný pretek, bez loga (logo patrí pôvodnému).
+     * Slug doplní Preteky::vytvor; anglické texty sa nekopírujú (doplnia sa v editore).
+     * @param array<string, mixed> $zdroj
+     * @return array<string, mixed>
+     */
+    public static function kopia(array $zdroj, string $nazov, string $trasa): array
+    {
+        $data = $zdroj;
+        $data['slug'] = '';
+        $data['nazov'] = $nazov;
+        $data['hlavny'] = false;
+        $data['logo'] = '';
+        if ($trasa !== '') {
+            $data['trasa'] = $trasa;
+        }
+        return $data;
     }
 
     /** @param list<string> $subory povolené cesty z knižnice (pre GPX) */

@@ -40,8 +40,11 @@ final class SablonaPreteku
      * @param array{id:int, kluc:string, stav:string, verzia:int, ma_koncept:bool} $pretek
      * @param array<string, string> $gpx [cesta v knižnici => popis] GPX súbory knižnice
      * @param list<array{0:string, 1:string}> $nahlady odkazy na náhľad [text, adresa]
+     * @param list<string> $trasy kľúče trás z trate.json (prázdne = výber trasy sa nezobrazí)
+     * @param bool $pridany pretek pridaný v administrácii (dá sa skryť a zmazať), $adresa = jeho adresa na webe
      */
-    public static function formular(string $cesta, string $csrf, array $m, array $chyby, array $pretek, bool $en, array $gpx, array $nahlady): string
+    public static function formular(string $cesta, string $csrf, array $m, array $chyby, array $pretek, bool $en, array $gpx, array $nahlady,
+        array $trasy = [], bool $pridany = false, bool $smieZmazat = false, string $adresa = ''): string
     {
         $html = '';
         foreach ($nahlady as [$text, $url]) {
@@ -80,7 +83,11 @@ final class SablonaPreteku
         $html .= '<datalist id="gpx-subory">' . $moznosti . '</datalist>';
         $html .= '<p class="male">GPX nahráte v časti <a href="' . Sablony::e($cesta) . '?a=subory">Súbory</a>, potom ho vyberte zo zoznamu.'
             . ' Trať na mape (trate.json) sa z GPX zatiaľ negeneruje.</p>';
+        if ($trasy !== []) {
+            $html .= self::vyberTrasy($trasy, $m['sk']['trasa'] ?? '', $chyby);
+        }
         $html .= '</fieldset>';
+        $html .= self::karta($m['karta'] ?? null, $chyby);
 
         foreach (self::ZOZNAMY as $zoznam => [$nadpis, $polia]) {
             $html .= self::zoznam($zoznam, $nadpis, $polia, $m['zoznamy'][$zoznam] ?? [], $en, $chyby);
@@ -109,16 +116,99 @@ final class SablonaPreteku
         $html .= '</div><button type="button" class="pridat" data-pridat="archiv" hidden>+ Pridať riadok</button></fieldset>';
 
         $html .= '<p class="male">Prázdny riadok sa pri uložení zahodí. Riadok zmažete vymazaním jeho polí. Poradie je poradie na webe.'
-            . ' Fotky, logo, trať na mape, karta na úvode klubu a body na mape sa tu neupravujú.</p>';
+            . ' Fotky, logo a body na mape sa tu neupravujú; novú trať na mape (trate.json) treba zatiaľ pridať v dátach.</p>';
         $html .= '<div class="tlacidla"><button type="submit" name="krok" value="ulozit">Uložiť koncept</button>'
             . '<button type="submit" name="krok" value="nahlad">Náhľad</button>'
             . '<button class="hlavne" type="submit" name="krok" value="zverejnit">Zverejniť</button></div></form>';
 
+        $id = '<input type="hidden" name="id" value="' . (int) $pretek['id'] . '">';
         if ($pretek['ma_koncept']) {
             $html .= '<div class="dalsie"><form method="post" action="' . Sablony::e($cesta) . '?a=pretek_zahodit">' . Sablony::csrf($csrf)
-                . '<input type="hidden" name="id" value="' . (int) $pretek['id'] . '"><button type="submit">Zahodiť neuverejnené zmeny</button></form></div>';
+                . $id . '<button type="submit">Zahodiť neuverejnené zmeny</button></form></div>';
+        }
+        if ($pridany) {
+            $html .= '<h2>Pretek na webe</h2><p class="male">Tento pretek bol pridaný v administrácii. Na webe je v podpriečinku klubu'
+                . ($adresa !== '' ? ': <a href="' . Sablony::e($adresa) . '" target="_blank" rel="noopener">' . Sablony::e($adresa) . '</a>' : '')
+                . '. Kým je koncept, na webe nie je (ani na úvode klubu).</p>';
+            if ($pretek['stav'] === 'zverejnene') {
+                $html .= '<div class="dalsie"><form method="post" action="' . Sablony::e($cesta) . '?a=pretek_stiahnut">' . Sablony::csrf($csrf)
+                    . $id . '<button type="submit">Skryť z webu (späť na koncept)</button></form></div>';
+            }
+            if ($smieZmazat) {
+                $html .= '<div class="dalsie"><form method="post" action="' . Sablony::e($cesta) . '?a=pretek_zmazat">' . Sablony::csrf($csrf) . $id
+                    . '<label class="male"><input type="checkbox" name="potvrdit" value="1" required> Naozaj zmazať tento pretek'
+                    . ' (zmizne z webu aj zo zoznamu; dá sa vrátiť v Histórii)</label> <button type="submit" class="nebezpecne">Zmazať pretek</button></form></div>';
+            }
         }
         return $html . '<p><a href="' . Sablony::e($cesta) . '?a=preteky">← Späť na preteky</a></p>';
+    }
+
+    /**
+     * Formulár nového preteku: názov, adresa (slug), obsah (kópia existujúceho preteku alebo prázdna šablóna), trasa.
+     * @param array<string, string> $hodnoty nazov, slug, zdroj, trasa
+     * @param array<string, string> $chyby
+     * @param array<int, string> $zdroje [id preteku => názov]
+     * @param list<string> $trasy
+     */
+    public static function novy(string $cesta, string $csrf, array $hodnoty, array $chyby, array $zdroje, array $trasy, string $adresaKlubu): string
+    {
+        $e = Sablony::e(...);
+        $h = $chyby !== [] ? Sablony::sprava('Pretek sa nevytvoril, opravte označené polia.', true) : '';
+        $h .= '<p class="info">Nový pretek vznikne ako <strong>koncept</strong>: na webe nebude, kým ho v editore nezverejníte. Web preteku bude na adrese '
+            . '<code>' . $e($adresaKlubu) . '&lt;adresa&gt;/</code> (podpriečinok klubového webu, nie subdoména).</p>';
+        $h .= '<form class="editor" method="post" action="' . $e($cesta) . '?a=pretek_vytvor">' . Sablony::csrf($csrf) . '<fieldset><legend>Nový pretek</legend>';
+        $pole = static function (string $k, string $popis, string $vstup) use ($chyby, $e): string {
+            return '<div class="pole' . (isset($chyby[$k]) ? ' ma-chybu' : '') . '"><label for="f-' . $k . '">' . $e($popis) . '</label>' . $vstup
+                . (isset($chyby[$k]) ? '<p class="chyba-pola" role="alert">' . $e($chyby[$k]) . '</p>' : '') . '</div>';
+        };
+        $h .= $pole('nazov', 'Názov preteku', '<input id="f-nazov" type="text" name="nazov" maxlength="160" required value="' . $e($hodnoty['nazov'] ?? '') . '">');
+        $h .= $pole('slug', 'Adresa na webe (prázdne = z názvu bez diakritiky)', '<input id="f-slug" type="text" name="slug" maxlength="40" pattern="[a-z0-9]+(-[a-z0-9]+)*"'
+            . ' value="' . $e($hodnoty['slug'] ?? '') . '"><span class="male">2 až 40 znakov: malé písmená, číslice a pomlčky, napr. jarny-beh-cergova</span>');
+        $moznosti = '<option value="prazdny"' . (($hodnoty['zdroj'] ?? 'prazdny') === 'prazdny' ? ' selected' : '') . '>Prázdna šablóna (texty na doplnenie)</option>';
+        foreach ($zdroje as $id => $nazov) {
+            $moznosti .= '<option value="' . (int) $id . '"' . (($hodnoty['zdroj'] ?? '') === (string) $id ? ' selected' : '') . '>Kópia preteku: ' . $e($nazov) . '</option>';
+        }
+        $h .= $pole('zdroj', 'Obsah na začiatok', '<select id="f-zdroj" name="zdroj">' . $moznosti . '</select>');
+        $h .= self::vyberTrasy($trasy, $hodnoty['trasa'] ?? '', $chyby, 'ako kopírovaný pretek (pri prázdnej šablóne prvá)');
+        $h .= '</fieldset><div class="tlacidla"><button class="hlavne" type="submit">Vytvoriť koncept</button></div></form>';
+        return $h . '<p><a href="' . $e($cesta) . '?a=preteky">← Späť na preteky</a></p>';
+    }
+
+    /**
+     * @param list<string> $trasy
+     * @param array<string, string> $chyby
+     */
+    private static function vyberTrasy(array $trasy, string $vybrana, array $chyby, string $prazdna = ''): string
+    {
+        $moznosti = $prazdna !== '' ? '<option value="">' . Sablony::e($prazdna) . '</option>' : '';
+        foreach ($trasy as $t) {
+            $moznosti .= '<option value="' . Sablony::e($t) . '"' . ($t === $vybrana ? ' selected' : '') . '>' . Sablony::e($t) . '</option>';
+        }
+        return '<div class="pole' . (isset($chyby['trasa']) ? ' ma-chybu' : '') . '"><label for="f-trasa">Trasa na mape a profile (trate.json)</label>'
+            . '<select id="f-trasa" name="trasa">' . $moznosti . '</select>'
+            . (isset($chyby['trasa']) ? '<p class="chyba-pola" role="alert">' . Sablony::e($chyby['trasa']) . '</p>' : '') . '</div>';
+    }
+
+    /**
+     * Karta preteku na úvode klubu (čísla, zvýraznenie, výsledky).
+     * @param array<string, mixed>|null $k model karty
+     * @param array<string, string> $chyby
+     */
+    private static function karta(?array $k, array $chyby): string
+    {
+        $k ??= ['cisla' => [], 'zvyraznenie' => [], 'rok' => '', 'url' => ''];
+        $h = '<fieldset><legend>Karta na úvode klubu</legend><div class="zoznam-riadkov">';
+        for ($i = 0; $i < Pretek::KARTA_CISLA; $i++) {
+            $h .= '<div class="riadok">' . self::vstup("karta[cisla][{$i}][hodnota]", "karta.cisla.{$i}.hodnota", 'Číslo', $k['cisla'][$i]['hodnota'] ?? '', $chyby)
+                . self::vstup("karta[cisla][{$i}][popis]", "karta.cisla.{$i}.popis", 'Popis', $k['cisla'][$i]['popis'] ?? '', $chyby) . '</div>';
+        }
+        $h .= '</div><div class="riadok"><strong>Zvýraznenie</strong>';
+        foreach (['nadpis' => 'Nadpis (napr. Traťový rekord)', 'meno' => 'Meno', 'doplnok' => 'Doplnok (rok, klub)', 'cas' => 'Čas', 'tempo' => 'Tempo'] as $p => $popis) {
+            $h .= self::vstup("karta[zvyraznenie][{$p}]", "karta.zvyraznenie.{$p}", $popis, $k['zvyraznenie'][$p] ?? '', $chyby);
+        }
+        $h .= '</div><div class="riadok"><strong>Výsledky</strong>' . self::vstup('karta[rok]', 'karta.rok', 'Rok', $k['rok'], $chyby)
+            . self::vstup('karta[url]', 'karta.url', 'Adresa výsledkov', $k['url'], $chyby) . '</div>';
+        return $h . '<p class="male">Karta je na úvode klubu v zozname pretekov (tlačidlá Detail preteku, Výsledky, GPX).</p></fieldset>';
     }
 
     /**

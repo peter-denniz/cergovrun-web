@@ -4,8 +4,10 @@ declare(strict_types=1);
 namespace Cergovrun\Admin;
 
 use Cergovrun\Generator\Generator;
+use Cergovrun\Generator\NovyPretek;
 use Cergovrun\Generator\Vzhlad;
 use Cergovrun\Obsah\Nastavenia;
+use Cergovrun\Obsah\Preteky;
 use Cergovrun\Obsah\Zverejnenie;
 use Closure;
 use DomainException;
@@ -36,6 +38,7 @@ final class VzhladAkcie
         private readonly string $zdroj,
         private readonly Relacia $relacia,
         private readonly string $cesta,
+        private readonly ?Preteky $preteky = null,
     ) {
     }
 
@@ -59,13 +62,18 @@ final class VzhladAkcie
         return isset($weby[$kluc]) ? $kluc : (string) array_key_first($weby);
     }
 
-    /** @return array<string, string> kľúč webu => názov (podľa stranky.json) */
+    /** @return array<string, string> kľúč webu => názov (podľa stranky.json, potom preteky pridané v administrácii) */
     private function weby(): array
     {
         $von = [];
         foreach (array_keys((new Generator($this->zdroj))->stranky()) as $k) {
             if (!str_starts_with((string) $k, '_')) {
                 $von[(string) $k] = self::NAZVY_WEBOV[$k] ?? (string) $k;
+            }
+        }
+        foreach ($this->preteky?->zoznam() ?? [] as $r) {
+            if (!isset($von[$r['kluc']]) && NovyPretek::jeSlug($r['kluc'])) {
+                $von[$r['kluc']] = ($r['nazov'] !== '' ? $r['nazov'] : $r['kluc']) . ($r['stav'] === 'koncept' ? ' (koncept)' : '');
             }
         }
         return $von;
@@ -161,7 +169,7 @@ final class VzhladAkcie
      */
     private function sablonaSekcii(string $web): ?array
     {
-        $conf = (new Generator($this->zdroj))->stranky()[$web] ?? null;
+        $conf = (new Generator($this->zdroj))->konfiguraciaWebu($web);
         foreach (is_array($conf) && is_array($conf['stranky'] ?? null) ? $conf['stranky'] : [] as $s) {
             if (is_array($s) && in_array($s['sablona'] ?? null, Vzhlad::SEKCIE_SABLONY, true)) {
                 $obsah = file_get_contents($this->zdroj . '/stranky/' . $s['sablona']);

@@ -7,11 +7,13 @@ use Closure;
 use DateTimeImmutable;
 use DomainException;
 use PDO;
+use PDOException;
 
 /**
  * Preteky v adm_obsah (typ pretek, kľúč = slug webu). Rovnaké pravidlá ako Novinky a Galéria: web sa generuje z `data`
  * (a `data_en`) zverejnených riadkov, úprava zverejneného preteku ide do `koncept` (a `koncept_en`) a na web sa dostane
- * až po Zverejniť; `verzia` chráni pred súbežnou úpravou. Preteky sa nevytvárajú ani nemažú (dva webe, slug = web).
+ * až po Zverejniť; `verzia` chráni pred súbežnou úpravou. Preteky s vlastným webom (kľúč v stranky.json: hreben, umirak)
+ * sa nemažú ani neskrývajú; nové preteky (krok 5 úprav) vznikajú ako koncept, dajú sa skryť a zmazať.
  */
 final class Preteky
 {
@@ -133,6 +135,82 @@ final class Preteky
                 throw new DomainException('Pretek nemá neuverejnené zmeny.');
             }
         });
+    }
+
+    /**
+     * Nový pretek (krok 5 úprav) ako koncept, na koniec zoznamu (poradie MAX+1: prvé dva preteky kreslí pozadie webu).
+     * Slug overí volajúci (NovyPretek::chybaSlugu); duplicitu stráži aj jedinečný kľúč. Vráti id.
+     * @param array<string, mixed> $data
+     */
+    public function vytvor(string $slug, array $data, int $kto): int
+    {
+        $data['slug'] = $slug;
+        $poradie = (int) $this->db->query("SELECT COALESCE(MAX(poradie), 0) + 1 FROM adm_obsah WHERE typ = 'pretek'")->fetchColumn();
+        return $this->historia->zmen(null, 'vytvorenie', $kto, function () use ($slug, $poradie, $data, $kto): int {
+            try {
+                $this->db->prepare("INSERT INTO adm_obsah (typ, web, kluc, stav, poradie, datum, data, upravil, upravene)
+                    VALUES ('pretek', ?, ?, 'koncept', ?, ?, ?, ?, ?)")
+                    ->execute([$slug, $slug, $poradie, self::datum($data), Formatovac::kompaktne($data), $kto, $this->cas()]);
+            } catch (PDOException $e) {
+                if ($e->getCode() === '23000') {
+                    throw new DomainException('Pretek s adresou „' . $slug . '“ už existuje.');
+                }
+                throw $e;
+            }
+            return (int) $this->db->lastInsertId();
+        });
+    }
+
+    /**
+     * Skryje zverejnený pretek z webu: stav koncept, pracovná verzia (aj neuverejnené zmeny) ostane. Volá sa v transakcii
+     * zverejnenia. Preteky s vlastným webom ($chranene, kľúče v stranky.json) sa skryť nedajú.
+     * @param list<string> $chranene
+     */
+    public function stiahni(int $id, int $kto, array $chranene): void
+    {
+        $this->historia->zmen($id, 'stiahnutie', $kto, function () use ($id, $kto, $chranene): void {
+            $q = $this->db->prepare("UPDATE adm_obsah SET data = COALESCE(koncept, data), koncept = NULL,
+                    data_en = COALESCE(koncept_en, data_en), koncept_en = NULL, stav = 'koncept', verzia = verzia + 1, upravil = ?, upravene = ?
+                WHERE id = ? AND typ = 'pretek' AND stav = 'zverejnene'" . self::mimo($chranene));
+            $q->execute([$kto, $this->cas(), $id, ...$chranene]);
+            if ($q->rowCount() === 0) {
+                throw new DomainException('Skryť sa dá len zverejnený pretek pridaný v administrácii.');
+            }
+        });
+    }
+
+    /**
+     * Zmaže pretek pridaný v administrácii (aj zverejnený: volá sa v transakcii zverejnenia, web sa vygeneruje bez neho).
+     * Stav ostane v histórii (dá sa vrátiť). Preteky s vlastným webom ($chranene) sa zmazať nedajú.
+     * @param list<string> $chranene
+     */
+    public function zmaz(int $id, int $kto, array $chranene): void
+    {
+        $this->historia->zmen($id, 'zmazanie', $kto, function () use ($id, $chranene): void {
+            $q = $this->db->prepare("DELETE FROM adm_obsah WHERE id = ? AND typ = 'pretek'" . self::mimo($chranene));
+            $q->execute([$id, ...$chranene]);
+            if ($q->rowCount() === 0) {
+                throw new DomainException('Zmazať sa dá len pretek pridaný v administrácii.');
+            }
+        });
+    }
+
+    /** @return list<string> slugy všetkých pretekov v DB (aj konceptov) */
+    public function slugy(): array
+    {
+        return array_map('strval', $this->db->query("SELECT kluc FROM adm_obsah WHERE typ = 'pretek' ORDER BY poradie, id")->fetchAll(PDO::FETCH_COLUMN));
+    }
+
+    /** @return list<string> kľúče trás (trate.json) v DB */
+    public function trasy(): array
+    {
+        return array_map('strval', $this->db->query("SELECT kluc FROM adm_obsah WHERE typ = 'trat' ORDER BY poradie, id")->fetchAll(PDO::FETCH_COLUMN));
+    }
+
+    /** @param list<string> $chranene */
+    private static function mimo(array $chranene): string
+    {
+        return $chranene === [] ? '' : ' AND kluc NOT IN (' . implode(',', array_fill(0, count($chranene), '?')) . ')';
     }
 
     /** @return array{zverejnene:int, zmeny:int} */

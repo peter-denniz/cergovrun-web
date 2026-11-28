@@ -129,6 +129,78 @@ final class GeneratorTest extends DbTestCase
         $this->porovnaj($python, $php);
     }
 
+    /**
+     * Pretek pridaný v administrácii (tretí pretek v data/preteky.json): zostav.py --zdroj a PHP generátor dajú
+     * bajtovo to isté vo všetkých režimoch (web v podpriečinku klubu, adresa vo všetkých weboch).
+     * @param list<string> $prepinace
+     */
+    #[DataProvider('rezimy')]
+    public function testZhodaSNovymPretekom(array $prepinace): void
+    {
+        $zdroj = $this->zdrojSPretekom('jarny-beh');
+        $python = $this->python([...$prepinace, '--zdroj', $zdroj]);
+        $php = $this->novyPriecinok();
+        $this->php(new Generator($zdroj), $php, $prepinace);
+        $this->porovnaj($python, $php);
+        $najdene = glob($php . '/*/jarny-beh/index.html') ?: [];
+        self::assertCount(1, $najdene, 'nový pretek je v podpriečinku webu klubu');
+    }
+
+    public function testNovyPretekVPodpriecinkuKlubu(): void
+    {
+        $zdroj = $this->zdrojSPretekom('jarny-beh');
+        $ciel = $this->novyPriecinok();
+        $von = (new Generator($zdroj))->zverejni($ciel);
+        self::assertSame(['klub', 'hreben', 'umirak'], array_keys($von), 'nový pretek nie je samostatný web, vymení sa s klubom');
+        $web = "{$ciel}/cergovrun.sk/jarny-beh";
+        $html = (string) file_get_contents("{$web}/index.html");
+        self::assertStringContainsString('data-web="jarny-beh"', $html);
+        self::assertStringContainsString('<meta property="og:url" content="https://cergovrun.sk/jarny-beh/">', $html);
+        self::assertStringContainsString('<link rel="stylesheet" href="spolocne/styly.css">', $html);
+        self::assertStringNotContainsString('<base', $html);
+        foreach (['spolocne/obsah.js', 'spolocne/grafika/favicon.svg', 'data/preteky.json', 'data/trate.json', 'stranky/pretek/pretek.js', 'stranky/pretek/pretek.css'] as $p) {
+            self::assertFileExists("{$web}/{$p}");
+        }
+        self::assertFileDoesNotExist("{$web}/404.html");
+        self::assertFileDoesNotExist("{$web}/.htaccess");
+        self::assertFileDoesNotExist("{$web}/en/index.html", 'bez anglických textov nie je EN stránka');
+        self::assertDirectoryDoesNotExist("{$ciel}/jarny-beh");
+        self::assertStringContainsString('"jarny-beh": {"adresa": "https://cergovrun.sk/jarny-beh/"}',
+            (string) file_get_contents("{$ciel}/behhrebenomcergova.cergovrun.sk/index.html"));
+        // pretek zmizne z dát -> po ďalšom zverejnení zmizne aj jeho priečinok (klub sa vymení celý)
+        copy("{$this->koren}/data/preteky.json", "{$zdroj}/data/preteky.json");
+        (new Generator($zdroj))->zverejni($ciel);
+        self::assertDirectoryDoesNotExist($web);
+        self::assertFileExists("{$ciel}/cergovrun.sk/index.html");
+    }
+
+    public function testNovyPretekAnglickaStranka(): void
+    {
+        $zdroj = $this->zdrojSPretekom('jarny-beh');
+        file_put_contents("{$zdroj}/data/preteky.en.json", json_encode([['slug' => 'jarny-beh', 'nazov' => 'Spring Run']]));
+        $ciel = $this->novyPriecinok();
+        (new Generator($zdroj))->zostav($ciel);
+        $en = (string) file_get_contents("{$ciel}/cergovrun.sk/jarny-beh/en/index.html");
+        self::assertStringContainsString('<html lang="en" data-web="jarny-beh">', $en);
+        self::assertStringContainsString('<title>Spring Run · Čergovrun</title>', $en);
+        self::assertStringContainsString('<base href="../">', $en);
+        self::assertStringContainsString('https://cergovrun.sk/jarny-beh/en/', $en);
+        self::assertStringContainsString('<a class="lang" href="en/"', (string) file_get_contents("{$ciel}/cergovrun.sk/jarny-beh/index.html"));
+    }
+
+    public function testNovyPretekNeplatnySlugAleboKolizia(): void
+    {
+        foreach (['../klub', 'novinky'] as $slug) {
+            $zdroj = $this->zdrojSPretekom($slug);
+            try {
+                (new Generator($zdroj))->zostav($this->novyPriecinok());
+                self::fail("slug {$slug} mal skončiť chybou");
+            } catch (RuntimeException $e) {
+                self::assertMatchesRegularExpression('/neplatný slug|už obsadil/', $e->getMessage());
+            }
+        }
+    }
+
     // ---------- zverejnenie: výmena premenovaním ----------
 
     public function testZverejnenieVymeniLenWeby(): void
@@ -176,6 +248,22 @@ final class GeneratorTest extends DbTestCase
     }
 
     // ---------- pomocné ----------
+
+    /** Kópia šablón a dát repa s tretím pretekom $slug v data/preteky.json (ako zdroj_s_pretekom v test_zostav.py). */
+    private function zdrojSPretekom(string $slug): string
+    {
+        $zdroj = $this->novyPriecinok();
+        foreach (['spolocne', 'stranky', 'data', 'galeria'] as $p) {
+            Subory::kopiruj("{$this->koren}/{$p}", "{$zdroj}/{$p}");
+        }
+        foreach (['weby.json', 'weby.netlify.json'] as $p) {
+            copy("{$this->koren}/{$p}", "{$zdroj}/{$p}");
+        }
+        $preteky = Py::citajJson("{$zdroj}/data/preteky.json");
+        $preteky[] = ['slug' => $slug, 'nazov' => 'Jarný beh <Čergov>', 'popis' => 'Jarný beh & spol.', 'hlavny' => false] + $preteky[1];
+        file_put_contents("{$zdroj}/data/preteky.json", json_encode($preteky, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        return $zdroj;
+    }
 
     private function novyPriecinok(): string
     {

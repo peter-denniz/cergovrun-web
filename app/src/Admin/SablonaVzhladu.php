@@ -33,7 +33,7 @@ final class SablonaVzhladu
 
         return $vyber . '<h2>Menu webu: ' . $e($weby[$web] ?? $web) . '</h2>'
             . '<p class="male">' . ($menuNastavene ? 'Menu je nastavené tu.' : 'Zatiaľ sa používa menu zo šablóny (tabuľka dole ho ukazuje).')
-            . ' Každý web (klub, Beh hrebeňom, Umirak) má vlastné menu: po uložení sa zmena hneď zverejní len na tomto webe, ak nezaškrtnete „na všetkých troch weboch“.'
+            . ' Každý web (klub, Beh hrebeňom, Umirak, nové preteky) má vlastné menu: po uložení sa zmena hneď zverejní len na tomto webe, ak nezaškrtnete „na všetkých weboch“.'
             . ' Položka môže byť stránka webu, kotva na stránke (stránka + #kotva, napr. klub-dane = časť o 2 % v O klube) alebo vlastný odkaz'
             . ' (https://… alebo cesta na webe, napr. /klub/); vyplňte len polia pre zvolený druh.'
             . ' Šípky ↑ ↓ menia poradie len vo formulári, na web ide až po uložení.'
@@ -42,7 +42,7 @@ final class SablonaVzhladu
             . self::menu($cesta, $csrf, $web, $riadky)
             . self::historia($cesta, $csrf, $web, 'Zmeny menu', $historiaMenu)
             . ($sekcie === null ? '' : self::sekcie($cesta, $csrf, $web, $weby[$web] ?? $web, $sekcie))
-            . '<h2>Pätička (spoločná pre všetky tri weby)</h2>'
+            . '<h2>Pätička (spoločná pre všetky weby)</h2>'
             . '<p class="male">' . ($patikaNastavena ? 'Pätička je nastavená tu.' : 'Zatiaľ sa používajú pätičky zo šablón.')
             . ' Ak vyplníte aspoň jedno pole, nahradí pätičky na všetkých weboch; všetko prázdne = pôvodné pätičky. Adresy musia začínať http:// alebo https://.</p>'
             . self::chyby($chybyPatika)
@@ -92,7 +92,7 @@ final class SablonaVzhladu
                 . '<button type="submit" name="akcia" value="odobrat:' . $i . '" class="nebezpecne" aria-label="Odobrať položku ' . ($i + 1) . '">Odobrať</button>'
                 . '</span></div>';
         }
-        return $h . '<p><label><input type="checkbox" name="vsetky" value="1"> Použiť toto menu (poradie aj názvy) na všetkých troch weboch</label></p>'
+        return $h . '<p><label><input type="checkbox" name="vsetky" value="1"> Použiť toto menu (poradie aj názvy) na všetkých weboch</label></p>'
             . '<div class="tlacidla"><button type="submit" name="akcia" value="pridat"' . (count($riadky) >= Vzhlad::MAX_POLOZIEK ? ' disabled' : '') . '>+ Pridať položku</button>'
             . '<button type="submit" name="akcia" value="uloz" class="hlavne">Uložiť a zverejniť menu</button>'
             . '<button type="submit" name="akcia" value="reset" class="nebezpecne">Vrátiť pôvodné menu zo šablóny</button></div></form>';

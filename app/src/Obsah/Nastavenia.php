@@ -301,7 +301,8 @@ final class Nastavenia
 
     private static function overWeb(string $web): void
     {
-        if (preg_match('/^[a-z]{1,20}$/D', $web) !== 1) {
+        // kľúč webu alebo slug preteku pridaného v administrácii (a-z, 0-9, pomlčky medzi nimi, najviac 40 znakov)
+        if (strlen($web) > 40 || preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/D', $web) !== 1) {
             throw new DomainException('Neplatný web.');
         }
     }

@@ -220,17 +220,31 @@ final class Generator
         if ($nahlad) {
             $weby = self::adresyNahladu($weby, $stranky);
         }
+        // preteky pridané v administrácii: web v podpriečinku klubu, adresa = adresa klubu + <slug>/ (ako zostav.py)
+        $vsetky = [];
+        foreach ($stranky as $web => $conf) {
+            if (!str_starts_with((string) $web, '_')) {
+                $vsetky[] = [(string) $web, $conf];
+            }
+        }
+        $enTexty = [];
+        foreach ($this->enPreteky() as $e) {
+            $enTexty[(string) ($e['slug'] ?? '')] = $e;
+        }
+        foreach ($this->novePreteky($stranky) as [$slug, $pretek]) {
+            $weby[$slug] = ['adresa' => (string) self::povinne(self::povinne($weby, 'klub'), 'adresa') . $slug . '/'];
+            $vsetky[] = [$slug, NovyPretek::web($stranky, $slug, $pretek, $enTexty[$slug] ?? null)];
+        }
         $ram = Py::citajText($this->zdroj . '/spolocne/ram.html');
         $hotove = [];
-        foreach ($stranky as $web => $conf) {
-            $web = (string) $web;
-            if (str_starts_with($web, '_')) {
-                continue;
-            }
+        foreach ($vsetky as [$web, $conf]) {
             if (!array_key_exists($web, $weby)) {
                 throw new RuntimeException("web {$web} nie je vo weby.json");
             }
             $von = Subory::cesta($ciel, (string) self::povinne($conf, 'priecinok'));
+            if (!empty($conf['vnoreny']) && file_exists($von)) {
+                throw new RuntimeException("pretek {$web}: priečinok {$conf['priecinok']} už obsadil web klubu");
+            }
             Subory::zmaz($von);
             Subory::kopiruj($this->zdroj . '/spolocne', $von . '/spolocne', ['ram.html']);
             Subory::kopiruj($this->zdrojDat, $von . '/data', ['README.md', Typy::EN_PRETEKY, Typy::NASTAVENIA, Typy::VYZVA]);
@@ -267,9 +281,39 @@ final class Generator
                     Subory::zapis($von . '/.htaccess', "ErrorDocument 404 /{$s['vystup']}\n");
                 }
             }
-            $hotove[$web] = $von;
+            if (empty($conf['vnoreny'])) {
+                $hotove[$web] = $von; // nový pretek je v priečinku klubu, s ním sa aj vymení a spojí
+            }
         }
         return $hotove;
+    }
+
+    /**
+     * Preteky z `preteky.json` v dátach, ktoré nie sú webom v stranky.json (NovyPretek::nove).
+     * @param array<string, mixed>|null $stranky
+     * @return list<array{0:string, 1:array<string, mixed>}>
+     */
+    public function novePreteky(?array $stranky = null): array
+    {
+        $cesta = $this->zdrojDat . '/preteky.json';
+        return NovyPretek::nove($stranky ?? $this->stranky(), is_file($cesta) ? Py::citajJson($cesta) : []);
+    }
+
+    /**
+     * Konfigurácia webu podľa kľúča: web zo stranky.json alebo pretek pridaný v administrácii (šablóna `_pretek`,
+     * priečinok v priečinku klubu). null = taký web nie je (alebo neplatný slug).
+     * @return array<string, mixed>|null
+     */
+    public function konfiguraciaWebu(string $web): ?array
+    {
+        $stranky = $this->stranky();
+        if (!str_starts_with($web, '_') && is_array($stranky[$web] ?? null)) {
+            return $stranky[$web];
+        }
+        if (!NovyPretek::jeSlug($web) || !isset($stranky['klub'], $stranky[NovyPretek::SABLONA])) {
+            return null;
+        }
+        return NovyPretek::web($stranky, $web, ['nazov' => $web]);
     }
 
     /**

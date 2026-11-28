@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Cergovrun\Admin;
 
 use Cergovrun\Generator\Generator;
+use Cergovrun\Generator\NovyPretek;
 use Cergovrun\Obsah\Pretek;
 use Cergovrun\Obsah\Preteky;
 use Cergovrun\Obsah\Zverejnenie;
@@ -23,6 +24,11 @@ final class PretekyAkcie
         'pretek' => [['GET'], 'preteky'],
         'pretek_uloz' => [['POST'], 'preteky'],
         'pretek_zahodit' => [['POST'], 'preteky'],
+        // krok 5 úprav: nový pretek (web v podpriečinku klubu), skrytie a zmazanie pretekov pridaných v administrácii
+        'pretek_novy' => [['GET'], 'preteky'],
+        'pretek_vytvor' => [['POST'], 'preteky'],
+        'pretek_stiahnut' => [['POST'], 'preteky'],
+        'pretek_zmazat' => [['POST'], 'preteky_zmazat'],
     ];
 
     public function __construct(
@@ -44,7 +50,133 @@ final class PretekyAkcie
             'pretek' => $this->editor($p, $ja),
             'pretek_uloz' => $this->uloz($p, $ja),
             'pretek_zahodit' => $this->zahodit($p, $ja),
+            'pretek_novy' => $this->novy($ja),
+            'pretek_vytvor' => $this->vytvor($p, $ja),
+            'pretek_stiahnut' => $this->stiahnut($p, $ja),
+            'pretek_zmazat' => $this->zmazat($p, $ja),
         };
+    }
+
+    /**
+     * @param array<string, mixed> $ja
+     * @param array<string, string> $hodnoty
+     * @param array<string, string> $chyby
+     */
+    private function novy(array $ja, array $hodnoty = [], array $chyby = [], int $status = 200): Odpoved
+    {
+        $zdroje = [];
+        foreach ($this->preteky->zoznam() as $r) {
+            $zdroje[$r['id']] = $r['nazov'] !== '' ? $r['nazov'] : $r['kluc'];
+        }
+        $obsah = SablonaPreteku::novy($this->cesta, $this->relacia->csrfToken(), $hodnoty, $chyby, $zdroje, $this->preteky->trasy(),
+            $this->zverejnenie->adresaWebu('klub'));
+        return $this->stranka('Nový pretek', $obsah, $ja, $status);
+    }
+
+    /** @param array<string, mixed> $ja */
+    private function vytvor(Poziadavka $p, array $ja): Odpoved
+    {
+        $hodnoty = ['nazov' => trim($p->post('nazov')), 'slug' => trim($p->post('slug')), 'zdroj' => $p->post('zdroj'), 'trasa' => $p->post('trasa')];
+        $chyby = [];
+        $nazov = $hodnoty['nazov'];
+        if ($nazov === '' || mb_strlen($nazov) > Pretek::TEXTY['nazov'][0] || preg_match('/[<>]|&(#?[a-z0-9]+);/i', $nazov) === 1) {
+            $chyby['nazov'] = 'Zadajte názov (najviac ' . Pretek::TEXTY['nazov'][0] . ' znakov, bez znakov < > a HTML entít).';
+        }
+        $slug = $hodnoty['slug'] !== '' ? $hodnoty['slug'] : NovyPretek::slugZNazvu($nazov);
+        $generator = new Generator($this->zdroj);
+        $chyba = NovyPretek::chybaSlugu($slug, $generator->stranky(), $generator->weby(), $this->preteky->slugy());
+        if ($chyba !== null && !isset($chyby['nazov'])) {
+            $chyby['slug'] = $chyba;
+        }
+        $trasy = $this->preteky->trasy();
+        $trasa = $hodnoty['trasa'];
+        if ($trasa !== '' && !in_array($trasa, $trasy, true)) {
+            $chyby['trasa'] = 'Vyberte trasu zo zoznamu.';
+        }
+        $zdroj = null;
+        if ($hodnoty['zdroj'] !== 'prazdny') {
+            $zdroj = $this->najdi($hodnoty['zdroj']);
+            if ($zdroj === null) {
+                $chyby['zdroj'] = 'Vyberte pretek na kopírovanie alebo prázdnu šablónu.';
+            }
+        } elseif ($trasa === '') {
+            $trasa = $trasy[0] ?? '';
+            if ($trasa === '') {
+                $chyby['trasa'] = 'V databáze nie je žiadna trasa (trate.json).';
+            }
+        }
+        if ($chyby !== []) {
+            return $this->novy($ja, $hodnoty, $chyby, 422);
+        }
+        $data = $zdroj !== null ? Pretek::kopia($zdroj['data'], $nazov, $trasa)
+            : Pretek::prazdny($nazov, $trasa, (new \DateTimeImmutable('now'))->format('Y') . '-10-01');
+        try {
+            $id = $this->preteky->vytvor($slug, $data, (int) $ja['id']);
+        } catch (DomainException $e) {
+            return $this->novy($ja, $hodnoty, ['slug' => $e->getMessage()], 409);
+        }
+        $this->relacia->nastavSpravu('Pretek je vytvorený ako koncept (na webe zatiaľ nie je). Doplňte texty a zverejnite ho.');
+        return Odpoved::presmeruj($this->cesta . '?a=pretek&id=' . $id);
+    }
+
+    /** @param array<string, mixed> $ja */
+    private function stiahnut(Poziadavka $p, array $ja): Odpoved
+    {
+        $pretek = $this->najdi($p->post('id'));
+        if ($pretek === null) {
+            return $this->neexistuje($ja);
+        }
+        try {
+            $this->zverejnenie->zverejni(fn () => $this->preteky->stiahni($pretek['id'], (int) $ja['id'], $this->chranene()));
+            $this->relacia->nastavSpravu('Pretek je skrytý z webu (je znova koncept).');
+        } catch (DomainException $e) {
+            $this->relacia->nastavSpravu('!' . $e->getMessage());
+        } catch (Throwable $e) {
+            self::log($e);
+            $this->relacia->nastavSpravu('!Skrytie zlyhalo, na webe sa nič nezmenilo. Skúste to znova alebo kontaktujte správcu.');
+        }
+        return Odpoved::presmeruj($this->cesta . '?a=pretek&id=' . $pretek['id']);
+    }
+
+    /** @param array<string, mixed> $ja */
+    private function zmazat(Poziadavka $p, array $ja): Odpoved
+    {
+        $pretek = $this->najdi($p->post('id'));
+        if ($pretek === null) {
+            return $this->neexistuje($ja);
+        }
+        if ($p->post('potvrdit') !== '1') {
+            $this->relacia->nastavSpravu('!Zmazanie treba potvrdiť zaškrtnutím políčka.');
+            return Odpoved::presmeruj($this->cesta . '?a=pretek&id=' . $pretek['id']);
+        }
+        $zmaz = fn () => $this->preteky->zmaz($pretek['id'], (int) $ja['id'], $this->chranene());
+        try {
+            if ($pretek['stav'] === 'zverejnene') {
+                $this->zverejnenie->zverejni($zmaz); // web sa vygeneruje bez preteku, jeho priečinok zmizne s výmenou klubu
+            } else {
+                $zmaz();
+            }
+            $this->relacia->nastavSpravu('Pretek je zmazaný. Vrátiť ho môžete v Histórii.');
+            return Odpoved::presmeruj($this->cesta . '?a=preteky');
+        } catch (DomainException $e) {
+            $this->relacia->nastavSpravu('!' . $e->getMessage());
+        } catch (Throwable $e) {
+            self::log($e);
+            $this->relacia->nastavSpravu('!Zmazanie zlyhalo, na webe sa nič nezmenilo.');
+        }
+        return Odpoved::presmeruj($this->cesta . '?a=pretek&id=' . $pretek['id']);
+    }
+
+    /** @return list<string> preteky s vlastným webom (kľúče v stranky.json), tie sa neskrývajú ani nemažú */
+    private function chranene(): array
+    {
+        return array_values(array_filter(array_map('strval', array_keys((new Generator($this->zdroj))->stranky())),
+            static fn (string $k): bool => !str_starts_with($k, '_')));
+    }
+
+    private function jePridany(string $kluc): bool
+    {
+        return !in_array($kluc, $this->chranene(), true);
     }
 
     /** @return array{zverejnene:int, zmeny:int} */
@@ -56,7 +188,9 @@ final class PretekyAkcie
     /** @param array<string, mixed> $ja */
     private function zoznam(array $ja): Odpoved
     {
-        $obsah = Sablony::flash($this->relacia->vezmiSpravu()) . SablonaPreteku::zoznamPretekov($this->cesta, $this->preteky->zoznam());
+        $obsah = Sablony::flash($this->relacia->vezmiSpravu())
+            . '<p><a class="tlacidlo hlavne" href="' . Sablony::e($this->cesta) . '?a=pretek_novy">+ Nový pretek</a></p>'
+            . SablonaPreteku::zoznamPretekov($this->cesta, $this->preteky->zoznam());
         return $this->stranka('Preteky', $obsah, $ja);
     }
 
@@ -92,7 +226,7 @@ final class PretekyAkcie
         }
         $en = $this->maEn($pretek['kluc']);
         $verzia = (int) $p->post('verzia');
-        [$data, $dataEn, $model, $chyby] = Pretek::zFormulara($p->post, $pretek['data'], $en, $this->gpxSubory());
+        [$data, $dataEn, $model, $chyby] = Pretek::zFormulara($p->post, $pretek['data'], $en, $this->gpxSubory(), $this->preteky->trasy());
         $pretek['verzia'] = $verzia; // formulár ostane na verzii, ktorú používateľ otvoril
         if ($data === null) {
             return $this->formular($ja, self::orez($model), $chyby, $pretek, $en, '', [], 422);
@@ -154,10 +288,10 @@ final class PretekyAkcie
         }
     }
 
-    /** Web preteku má anglickú stránku (kľúč `en` v stranky.json). */
+    /** Web preteku má anglickú stránku (kľúč `en` v stranky.json alebo v šablóne `_pretek` pri novom preteku). */
     private function maEn(string $web): bool
     {
-        return isset((new Generator($this->zdroj))->stranky()[$web]['en']);
+        return isset((new Generator($this->zdroj))->konfiguraciaWebu($web)['en']);
     }
 
     /** @return array<string, string> [cesta v knižnici => popis] */
@@ -208,9 +342,11 @@ final class PretekyAkcie
      */
     private function formular(array $ja, array $model, array $chyby, array $pretek, bool $en, string $sprava, array $nahlady, int $status = 200): Odpoved
     {
+        $pridany = $this->jePridany($pretek['kluc']);
         $obsah = $sprava . SablonaPreteku::formular($this->cesta, $this->relacia->csrfToken(), $model, $chyby,
             ['id' => $pretek['id'], 'kluc' => $pretek['kluc'], 'stav' => $pretek['stav'], 'verzia' => $pretek['verzia'], 'ma_koncept' => $pretek['ma_koncept']],
-            $en, $this->gpxSubory(), $nahlady);
+            $en, $this->gpxSubory(), $nahlady, $this->preteky->trasy(), $pridany, Roly::smie((string) ($ja['rola'] ?? ''), 'preteky_zmazat'),
+            $pridany ? $this->zverejnenie->adresaWebu($pretek['kluc']) : '');
         $titul = 'Pretek: ' . (string) ($model['sk']['nazov'] !== '' ? $model['sk']['nazov'] : $pretek['kluc']);
         return $this->stranka($titul, $obsah, $ja, $status, ['riadky.js']);
     }

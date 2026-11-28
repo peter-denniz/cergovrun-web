@@ -25,6 +25,7 @@ final class Roly
         'nova_stranka' => 'admin',
         'bloky' => 'admin',
         'preteky' => 'admin',
+        'preteky_zmazat' => 'hlavny_admin',
         'vyzvy_rebricek' => 'admin',
         'vzhlad' => 'admin',
         'historia' => 'admin',

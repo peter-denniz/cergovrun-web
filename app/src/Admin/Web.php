@@ -66,10 +66,11 @@ final class Web
                 $adminUrl,
                 $media,
             );
-            $preteky = new PretekyAkcie(new Preteky($db, $teraz), $zverejnenie, $zdroj, $relacia, $cesta, $adresaNahladu, $media);
+            $pretekyDb = new Preteky($db, $teraz);
+            $preteky = new PretekyAkcie($pretekyDb, $zverejnenie, $zdroj, $relacia, $cesta, $adresaNahladu, $media);
             $historia = new HistoriaAkcie(new Historia($db, $teraz), $zverejnenie, $relacia, $cesta, self::zalohy($konfig, $db, $zdroj, $teraz),
                 (int) ($konfig['zaloha_dni'] ?? 30));
-            $vzhlad = new VzhladAkcie(new Nastavenia($db, $teraz), $zverejnenie, $zdroj, $relacia, $cesta);
+            $vzhlad = new VzhladAkcie(new Nastavenia($db, $teraz), $zverejnenie, $zdroj, $relacia, $cesta, $pretekyDb);
             $vyzvy = new VyzvyAkcie(new VyzvaSprava($db, $teraz), $zverejnenie, $relacia, $cesta, $teraz);
             $app = new Aplikacia(
                 $pouzivatelia,

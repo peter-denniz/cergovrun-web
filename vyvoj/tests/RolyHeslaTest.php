@@ -23,6 +23,7 @@ final class RolyHeslaTest extends TestCase
             'nova_stranka' => [false, true, true],
             'bloky' => [false, true, true],
             'preteky' => [false, true, true],
+            'preteky_zmazat' => [false, false, true],
             'vyzvy_rebricek' => [false, true, true],
             'vzhlad' => [false, true, true],
             'historia' => [false, true, true],

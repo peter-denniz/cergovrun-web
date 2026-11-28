@@ -135,10 +135,25 @@ final class Zverejnenie
         return rtrim($this->nahladCiel, '\\/') . '/' . $pid;
     }
 
-    /** Priečinok webu v náhľade alebo v zverejnenom cieli podľa stranky.json (napr. klub → cergovrun.sk). */
+    /**
+     * Priečinok webu v náhľade alebo v zverejnenom cieli podľa stranky.json (napr. klub → cergovrun.sk); pretek pridaný
+     * v administrácii je v priečinku klubu (cergovrun.sk/<slug>).
+     */
     public function priecinokWebu(string $web): string
     {
-        return (string) ((new Generator($this->zdroj))->stranky()[$web]['priecinok'] ?? $web);
+        return (string) ((new Generator($this->zdroj))->konfiguraciaWebu($web)['priecinok'] ?? $web);
+    }
+
+    /** Adresa zverejneného webu (s prepisom adries lokálneho testu); pretek pridaný v administrácii = adresa klubu + <slug>/. */
+    public function adresaWebu(string $web): string
+    {
+        $weby = $this->weby();
+        foreach ($this->adresy as $w => $a) {
+            if (isset($weby[$w])) {
+                $weby[$w]['adresa'] = $a;
+            }
+        }
+        return isset($weby[$web]) ? (string) ($weby[$web]['adresa'] ?? '') : (string) ($weby['klub']['adresa'] ?? '') . $web . '/';
     }
 
     /**
