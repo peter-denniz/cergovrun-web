@@ -32,6 +32,75 @@ final class Vzhlad
     /** Menu zo šablóny `ram.html` (poradie rovnaké); používa sa pre anglické stránky bez vlastného menu. */
     public const PREDVOLENE_MENU = ['preteky', 'novinky', 'vyzvy', 'galeria', 'klub'];
 
+    /** Druhy položky menu: stránka webu, vlastný odkaz (URL alebo relatívna cesta), kotva na stránke webu. */
+    public const TYPY = ['stranka', 'odkaz', 'kotva'];
+    public const MAX_KOTVA = 60;
+
+    /** Kotva (`#id` na stránke): malé písmená a číslice, oddelené pomlčkami. */
+    public static function jeKotva(string $k): bool
+    {
+        return strlen($k) <= self::MAX_KOTVA && preg_match('~^[a-z0-9]+(?:-[a-z0-9]+)*$~D', $k) === 1;
+    }
+
+    /**
+     * Relatívna cesta bez schémy: `/cesta`, `cesta/`, `#kotva`, `cesta/#kotva`, `?x=1`. Nie `//host`, nie `javascript:`
+     * (dvojbodka je zakázaná v celej ceste, takže schému nemožno dopísať ani za lomítko).
+     */
+    public static function jeCesta(string $c): bool
+    {
+        return $c !== '' && strlen($c) <= self::MAX_URL && !str_starts_with($c, '//')
+            && preg_match('~^[A-Za-z0-9/._\~%+\-?=&#]+$~D', $c) === 1;
+    }
+
+    /** Adresa vlastného odkazu v menu: http/https alebo relatívna cesta. */
+    public static function jeAdresaMenu(string $a): bool
+    {
+        return self::jeUrl($a) || self::jeCesta($a);
+    }
+
+    /**
+     * Jedna položka menu v kanonickom tvare. Stránka webu má len kľúče stranka, sk, en (ako pred pridaním odkazov a kotiev,
+     * aby sa uložené dáta a export nezmenili); odkaz a kotva majú navyše typ a url / kotva. null = neplatná kombinácia.
+     * @return array<string, string>|null
+     */
+    public static function polozka(string $typ, string $stranka, string $url, string $kotva, string $sk, string $en): ?array
+    {
+        if ($typ === 'stranka' && isset(self::STRANKY[$stranka])) {
+            return ['stranka' => $stranka, 'sk' => $sk !== '' ? $sk : self::STRANKY[$stranka][2], 'en' => $en];
+        }
+        if ($typ === 'kotva' && isset(self::STRANKY[$stranka]) && self::jeKotva($kotva)) {
+            return ['typ' => 'kotva', 'stranka' => $stranka, 'kotva' => $kotva, 'sk' => $sk !== '' ? $sk : self::STRANKY[$stranka][2], 'en' => $en];
+        }
+        if ($typ === 'odkaz' && $sk !== '' && self::jeAdresaMenu($url)) {
+            return ['typ' => 'odkaz', 'stranka' => '', 'url' => $url, 'sk' => $sk, 'en' => $en];
+        }
+        return null;
+    }
+
+    /** Spoločný kľúč položky (na spárovanie anglických názvov medzi webmi). @param array<string, string> $p */
+    public static function kluc(array $p): string
+    {
+        return ($p['typ'] ?? 'stranka') . '|' . $p['stranka'] . '|' . ($p['kotva'] ?? '') . '|' . ($p['url'] ?? '');
+    }
+
+    /**
+     * Cieľová adresa položky; vlastný odkaz sa vráti tak, ako je (relatívna cesta ostane relatívna k aktuálnej stránke).
+     * @param array<string, string> $p
+     * @param array<string, array<string, mixed>> $weby
+     */
+    public static function adresa(array $p, array $weby): string
+    {
+        if (($p['typ'] ?? 'stranka') === 'odkaz') {
+            return $p['url'];
+        }
+        [$web, $cesta] = self::STRANKY[$p['stranka']];
+        $zaklad = (string) ($weby[$web]['adresa'] ?? '/');
+        if (($p['typ'] ?? 'stranka') === 'kotva') {
+            return $zaklad . explode('#', $cesta)[0] . '#' . $p['kotva'];
+        }
+        return $zaklad . $cesta;
+    }
+
     public const PATIKA_TEXT_SK = 'Čergovrun · Čergov v nohách. Šicko do kopca.';
     public const PATIKA_TEXT_EN = 'Čergovrun · Čergov in our legs. All uphill.';
 
@@ -53,21 +122,25 @@ final class Vzhlad
 
     /**
      * Položky menu z uložených dát; neznáme stránky a nesprávne tvary sa zahodia. null = menu nie je nastavené.
-     * @return list<array{stranka:string, sk:string, en:string}>|null
+     * Položka bez `typ` je stránka webu (formát pred pridaním odkazov a kotiev).
+     * @return list<array<string, string>>|null
      */
     public static function menuZDat(mixed $data): ?array
     {
         if (!is_array($data) || !array_is_list($data)) {
             return null;
         }
+        $r = static fn (mixed $v): string => is_string($v) ? $v : '';
         $von = [];
         foreach ($data as $p) {
-            if (!is_array($p) || !is_string($p['stranka'] ?? null) || !isset(self::STRANKY[$p['stranka']])) {
+            if (!is_array($p)) {
                 continue;
             }
-            $sk = is_string($p['sk'] ?? null) ? $p['sk'] : '';
-            $en = is_string($p['en'] ?? null) ? $p['en'] : '';
-            $von[] = ['stranka' => $p['stranka'], 'sk' => $sk !== '' ? $sk : self::STRANKY[$p['stranka']][2], 'en' => $en];
+            $typ = is_string($p['typ'] ?? null) ? $p['typ'] : 'stranka';
+            $polozka = self::polozka($typ, $r($p['stranka'] ?? null), $r($p['url'] ?? null), $r($p['kotva'] ?? null), $r($p['sk'] ?? null), $r($p['en'] ?? null));
+            if ($polozka !== null) {
+                $von[] = $polozka;
+            }
         }
         return $von === [] ? null : $von;
     }
@@ -109,10 +182,16 @@ final class Vzhlad
             ...array_values($p['siete'])]) === '' && $p['odkazy'] === [];
     }
 
-    /** Predvolené menu zo šablóny ako položky (pre anglické stránky bez vlastného menu). @return list<array{stranka:string, sk:string, en:string}> */
+    /**
+     * Predvolené menu zo šablóny ako položky (pre anglické stránky bez vlastného menu a pre formulár v administrácii).
+     * Posledná je kotva „2 %“ na časť o dani v sekcii O klube (rovnako ako v `ram.html`).
+     * @return list<array<string, string>>
+     */
     public static function predvoleneMenu(): array
     {
-        return array_map(static fn (string $k): array => ['stranka' => $k, 'sk' => self::STRANKY[$k][2], 'en' => ''], self::PREDVOLENE_MENU);
+        $menu = array_map(static fn (string $k): array => ['stranka' => $k, 'sk' => self::STRANKY[$k][2], 'en' => ''], self::PREDVOLENE_MENU);
+        $menu[] = ['typ' => 'kotva', 'stranka' => 'klub', 'kotva' => 'klub-dane', 'sk' => '2 %', 'en' => ''];
+        return $menu;
     }
 
     /**
@@ -130,10 +209,12 @@ final class Vzhlad
                 if ($polozky !== null) {
                     $a = '';
                     foreach ($polozky as $p) {
-                        [$web, $cesta, $sk, $anglicky] = self::STRANKY[$p['stranka']];
+                        $jeStranka = ($p['typ'] ?? 'stranka') === 'stranka';
+                        $sk = $jeStranka ? self::STRANKY[$p['stranka']][2] : $p['sk'];
+                        // anglický základ má len stránka webu; odkaz a kotva bez EN názvu použijú slovenský
+                        $anglicky = $jeStranka ? self::STRANKY[$p['stranka']][3] : $p['sk'];
                         $nazov = $en ? ($p['en'] !== '' ? $p['en'] : $anglicky) : ($p['sk'] !== '' ? $p['sk'] : $sk);
-                        $adresa = (string) ($weby[$web]['adresa'] ?? '/');
-                        $a .= '<a href="' . Py::escape($adresa . $cesta) . '">' . Py::escape($nazov) . '</a>';
+                        $a .= '<a href="' . Py::escape(self::adresa($p, $weby)) . '">' . Py::escape($nazov) . '</a>';
                     }
                     $vnutro = "\n   " . $a . "\n  ";
                 }

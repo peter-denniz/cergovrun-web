@@ -114,7 +114,7 @@ final class VzhladAkcie
         }
         if ($akcia === 'pridat') {
             if (count($riadky) < Vzhlad::MAX_POLOZIEK) {
-                $riadky[] = ['stranka' => '', 'sk' => '', 'en' => ''];
+                $riadky[] = ['typ' => 'stranka', 'stranka' => '', 'url' => '', 'kotva' => '', 'sk' => '', 'en' => ''];
             }
             return $this->zobraz($ja, $web, $riadky);
         }
@@ -130,10 +130,13 @@ final class VzhladAkcie
                     $pre = $polozky;
                     if ($w !== $web) {
                         // prázdny anglický názov neprepíše anglický názov, ktorý tá istá stránka už má v menu iného webu
-                        $enDoteraz = array_column($this->nastavenia->menu($w) ?? [], 'en', 'stranka');
+                        $enDoteraz = [];
+                        foreach ($this->nastavenia->menu($w) ?? [] as $stare) {
+                            $enDoteraz[Vzhlad::kluc($stare)] = $stare['en'];
+                        }
                         foreach ($pre as $i => $p) {
-                            if ($p['en'] === '' && ($enDoteraz[$p['stranka']] ?? '') !== '') {
-                                $pre[$i]['en'] = $enDoteraz[$p['stranka']];
+                            if ($p['en'] === '' && ($enDoteraz[Vzhlad::kluc($p)] ?? '') !== '') {
+                                $pre[$i]['en'] = $enDoteraz[Vzhlad::kluc($p)];
                             }
                         }
                     }
@@ -200,8 +203,9 @@ final class VzhladAkcie
         $von = [];
         foreach (is_array($post) ? array_slice(array_values($post), 0, Vzhlad::MAX_POLOZIEK + 4) : [] as $r) {
             $r = is_array($r) ? $r : [];
-            $von[] = ['stranka' => is_string($r['stranka'] ?? null) ? $r['stranka'] : '', 'sk' => is_string($r['sk'] ?? null) ? $r['sk'] : '',
-                'en' => is_string($r['en'] ?? null) ? $r['en'] : ''];
+            $t = static fn (string $k): string => is_string($r[$k] ?? null) ? $r[$k] : '';
+            $von[] = ['typ' => in_array($t('typ'), Vzhlad::TYPY, true) ? $t('typ') : 'stranka', 'stranka' => $t('stranka'),
+                'url' => $t('url'), 'kotva' => $t('kotva'), 'sk' => $t('sk'), 'en' => $t('en')];
         }
         return $von;
     }

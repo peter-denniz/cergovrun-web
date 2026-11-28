@@ -268,6 +268,194 @@ final class VzhladTest extends DbTestCase
         self::assertSame('<p>x</p>', Vzhlad::nav('<p>x</p>', $polozky, 'sk', $weby, 'en'));
     }
 
+    // ---------------------------------------------------------------- odkazy a kotvy v menu
+
+    /** @return array<string, array{0:string, 1:bool}> */
+    public static function adresyMenu(): array
+    {
+        return [
+            'https' => ['https://www.example.sk/a?b=1', true],
+            'cesta' => ['/klub/', true],
+            'relatívna' => ['klub/#klub-dane', true],
+            'kotva' => ['#preteky', true],
+            'javascript' => ['javascript:alert(1)', false],
+            'JavaScript veľkými' => ['JaVaScRiPt:alert(1)', false],
+            'schéma za lomítkom' => ['/x/javascript:alert(1)', false],
+            'data' => ['data:text/html,x', false],
+            'mailto' => ['mailto:a@b.sk', false],
+            'bez schémy s hostom' => ['//evil.example/x', false],
+            'úvodzovka' => ['/a"onmouseover="x', false],
+            'medzera' => ['/a b', false],
+            'zalomenie' => ["/a\nb", false],
+            'spätné lomítko' => ['/\\evil.example', false],
+            'prázdna' => ['', false],
+            'príliš dlhá' => ['/' . str_repeat('a', 300), false],
+        ];
+    }
+
+    #[DataProvider('adresyMenu')]
+    public function testAdresaMenuJeHttpHttpsAleboRelativnaCesta(string $adresa, bool $platna): void
+    {
+        self::assertSame($platna, Vzhlad::jeAdresaMenu($adresa));
+    }
+
+    /** @return array<string, array{0:string, 1:bool}> */
+    public static function kotvy(): array
+    {
+        return [
+            'klub-dane' => ['klub-dane', true],
+            'číslice' => ['d2', true],
+            'veľké písmená' => ['Klub', false],
+            'diakritika' => ['daň', false],
+            'medzera' => ['a b', false],
+            'mriežka' => ['#klub', false],
+            'podčiarkovník' => ['a_b', false],
+            'pomlčka na kraji' => ['-a', false],
+            'dvojitá pomlčka' => ['a--b', false],
+            'prázdna' => ['', false],
+            'príliš dlhá' => [str_repeat('a', 61), false],
+        ];
+    }
+
+    #[DataProvider('kotvy')]
+    public function testKotvaMaLenMalePismenaCisliceAPomlcky(string $kotva, bool $platna): void
+    {
+        self::assertSame($platna, Vzhlad::jeKotva($kotva));
+    }
+
+    public function testStaryFormatBezTypuSaNezmeniANovePolozkyMajuTypAPolia(): void
+    {
+        $stary = [['stranka' => 'novinky', 'sk' => 'Novinky', 'en' => 'News']];
+        self::assertSame($stary, Vzhlad::menuZDat($stary), 'položka bez typu ostane s troma kľúčmi (export a uložené dáta sa nemenia)');
+        $nove = [
+            ['typ' => 'kotva', 'stranka' => 'klub', 'kotva' => 'klub-dane', 'sk' => '2 %', 'en' => ''],
+            ['typ' => 'odkaz', 'stranka' => '', 'url' => 'https://example.sk/x', 'sk' => 'Eshop', 'en' => 'Shop'],
+        ];
+        self::assertSame($nove, Vzhlad::menuZDat($nove));
+        // neplatné sa zahodia: zlá kotva, javascript:, odkaz bez názvu, neznámy druh
+        self::assertNull(Vzhlad::menuZDat([
+            ['typ' => 'kotva', 'stranka' => 'klub', 'kotva' => 'Zla Kotva', 'sk' => 'x'],
+            ['typ' => 'odkaz', 'url' => 'javascript:alert(1)', 'sk' => 'x'],
+            ['typ' => 'odkaz', 'url' => 'https://example.sk/', 'sk' => ''],
+            ['typ' => 'iny', 'stranka' => 'klub', 'sk' => 'x'],
+        ]));
+    }
+
+    public function testOverMenuOdkazAKotva(): void
+    {
+        [$polozky, $chyby] = Nastavenia::overMenu([
+            ['typ' => 'kotva', 'stranka' => 'klub', 'kotva' => ' klub-dane ', 'url' => 'ignoruje sa', 'sk' => '2 %', 'en' => 'Tax 2 %'],
+            ['typ' => 'kotva', 'stranka' => 'klub', 'kotva' => 'klub-clenstvo', 'sk' => 'Členstvo'],
+            ['typ' => 'odkaz', 'stranka' => 'novinky', 'url' => 'https://example.sk/a', 'kotva' => 'x', 'sk' => 'Eshop'],
+            ['typ' => 'odkaz', 'url' => '/klub/', 'sk' => 'Cesta'],
+            ['typ' => 'odkaz', 'url' => '', 'sk' => ''],
+            ['typ' => 'kotva', 'stranka' => '', 'kotva' => ''],
+            ['typ' => 'stranka', 'stranka' => 'klub', 'sk' => 'O klube'],
+        ]);
+        self::assertSame([], $chyby, 'kotvy na tej istej stránke a stránka + kotva na nej nie sú duplicita');
+        self::assertSame([
+            ['typ' => 'kotva', 'stranka' => 'klub', 'kotva' => 'klub-dane', 'sk' => '2 %', 'en' => 'Tax 2 %'],
+            ['typ' => 'kotva', 'stranka' => 'klub', 'kotva' => 'klub-clenstvo', 'sk' => 'Členstvo', 'en' => ''],
+            ['typ' => 'odkaz', 'stranka' => '', 'url' => 'https://example.sk/a', 'sk' => 'Eshop', 'en' => ''],
+            ['typ' => 'odkaz', 'stranka' => '', 'url' => '/klub/', 'sk' => 'Cesta', 'en' => ''],
+            ['stranka' => 'klub', 'sk' => 'O klube', 'en' => ''],
+        ], $polozky);
+
+        foreach ([
+            [['typ' => 'odkaz', 'url' => 'javascript:alert(1)', 'sk' => 'x'], 'odkaz musí začínať'],
+            [['typ' => 'odkaz', 'url' => '//evil.example', 'sk' => 'x'], 'odkaz musí začínať'],
+            [['typ' => 'odkaz', 'url' => 'https://example.sk', 'sk' => ''], 'slovenský názov je povinný'],
+            [['typ' => 'odkaz', 'url' => '', 'sk' => 'Bez adresy'], 'odkaz musí začínať'],
+            [['typ' => 'kotva', 'stranka' => 'klub', 'kotva' => 'Zla Kotva', 'sk' => 'x'], 'kotva smie mať len'],
+            [['typ' => 'kotva', 'stranka' => 'klub', 'kotva' => '', 'sk' => 'x'], 'kotva smie mať len'],
+            [['typ' => 'kotva', 'stranka' => '', 'kotva' => 'klub-dane', 'sk' => 'x'], 'vyberte stránku'],
+            [['typ' => 'kotva', 'stranka' => 'hack', 'kotva' => 'klub-dane', 'sk' => 'x'], 'neznáma stránka'],
+            [['typ' => 'hack', 'stranka' => 'klub', 'sk' => 'x'], 'neznámy druh'],
+        ] as [$riadok, $ocakavane]) {
+            [, $chyby] = Nastavenia::overMenu([$riadok]);
+            self::assertStringContainsString($ocakavane, implode(' ', $chyby), json_encode($riadok, JSON_UNESCAPED_UNICODE));
+        }
+    }
+
+    public function testNavVykresliOdkazAKotvuSEscapovanimASkEnNazvami(): void
+    {
+        $weby = ['klub' => ['adresa' => 'https://cergovrun.sk/'], 'hreben' => ['adresa' => 'https://h.cergovrun.sk/']];
+        $html = "<header><nav aria-label=\"Hlavné menu\" id=\"menu\">\n   <a href=\"x\">Stare</a>\n  </nav></header>";
+        $polozky = [
+            ['typ' => 'kotva', 'stranka' => 'klub', 'kotva' => 'klub-dane', 'sk' => '2 %', 'en' => 'Tax 2 %'],
+            ['typ' => 'kotva', 'stranka' => 'preteky', 'kotva' => 'x', 'sk' => 'Preteky', 'en' => ''],
+            ['typ' => 'odkaz', 'stranka' => '', 'url' => 'https://example.sk/a?x=1&y="2"', 'sk' => 'Eshop <b>', 'en' => ''],
+            ['typ' => 'odkaz', 'stranka' => '', 'url' => '/klub/', 'sk' => 'Cesta', 'en' => 'Path'],
+        ];
+        $sk = Vzhlad::nav($html, $polozky, 'sk', $weby, '');
+        self::assertStringContainsString('<a href="https://cergovrun.sk/klub/#klub-dane">2 %</a>', $sk);
+        self::assertStringContainsString('<a href="https://cergovrun.sk/#x">Preteky</a>', $sk, 'kotva nahradí pôvodnú #kotvu stránky Preteky');
+        self::assertStringContainsString('<a href="https://example.sk/a?x=1&amp;y=&quot;2&quot;">Eshop &lt;b&gt;</a>', $sk);
+        self::assertStringContainsString('<a href="/klub/">Cesta</a>', $sk);
+        $en = Vzhlad::nav($html, $polozky, 'en', $weby, '');
+        self::assertStringContainsString('<a href="https://cergovrun.sk/klub/#klub-dane">Tax 2 %</a>', $en);
+        self::assertStringContainsString('<a href="https://cergovrun.sk/#x">Preteky</a>', $en, 'kotva bez EN názvu: slovenský názov, nie anglický názov stránky');
+        self::assertStringContainsString('&lt;b&gt;</a><a href="/klub/">Path</a>', $en);
+    }
+
+    public function testUlozenieOdkazuAKotvyZverejniHoVSkAEnAAjNaVsetkychWeboch(): void
+    {
+        $this->prihlas();
+        $this->db->exec("UPDATE adm_obsah SET data_en = '{\"popis\":\"The ridge race.\"}' WHERE typ = 'pretek' AND kluc = 'hreben'");
+        $polozky = [
+            ['typ' => 'stranka', 'stranka' => 'novinky', 'sk' => 'Správy', 'en' => 'News'],
+            ['typ' => 'kotva', 'stranka' => 'klub', 'kotva' => 'klub-dane', 'sk' => '2 %', 'en' => 'Tax 2 %'],
+            ['typ' => 'odkaz', 'url' => 'https://example.sk/a?b=1&c=2', 'sk' => 'Eshop', 'en' => 'Shop'],
+        ];
+        $o = $this->ulozMenu('hreben', $polozky);
+        self::assertSame(303, $o->status, $o->telo);
+        $sk = (string) $this->webSubor(self::HREBEN, 'index.html');
+        self::assertSame(['Správy', '2 %', 'Eshop'], $this->menu($sk));
+        self::assertStringContainsString('<a href="https://cergovrun.sk/klub/#klub-dane">2 %</a>', $sk);
+        self::assertStringContainsString('<a href="https://example.sk/a?b=1&amp;c=2">Eshop</a>', $sk);
+        self::assertSame(['News', 'Tax 2 %', 'Shop'], $this->menu((string) $this->webSubor(self::HREBEN, 'en/index.html')));
+
+        // uložené v DB aj v exporte v rozšírenom tvare; stránka webu ostáva v starom tvare
+        $q = (string) $this->db->query("SELECT hodnota FROM adm_nastavenia WHERE kluc = 'vzhlad.menu.hreben'")->fetchColumn();
+        $ulozene = json_decode($q, true);
+        self::assertSame($polozky[1], $ulozene[1]);
+        self::assertSame(['typ' => 'odkaz', 'stranka' => '', 'url' => 'https://example.sk/a?b=1&c=2', 'sk' => 'Eshop', 'en' => 'Shop'], $ulozene[2]);
+        self::assertSame(['stranka', 'sk', 'en'], array_keys($ulozene[0]));
+
+        // „na všetkých troch weboch“; prázdny EN názov kotvy a odkazu neprepíše EN názov, ktorý už má iný web
+        $o = $this->post('vzhlad_menu', ['web' => 'klub', 'akcia' => 'uloz', 'vsetky' => '1', 'polozka' => [
+            ['typ' => 'kotva', 'stranka' => 'klub', 'kotva' => 'klub-dane', 'sk' => '2 %'],
+            ['typ' => 'odkaz', 'url' => 'https://example.sk/a?b=1&c=2', 'sk' => 'Eshop'],
+        ]]);
+        self::assertSame(303, $o->status, $o->telo);
+        foreach ([self::KLUB, self::HREBEN] as $w) {
+            self::assertSame(['2 %', 'Eshop'], $this->menu((string) $this->webSubor($w, 'index.html')), $w);
+        }
+        self::assertSame(['Tax 2 %', 'Shop'], $this->menu((string) $this->webSubor(self::HREBEN, 'en/index.html')));
+    }
+
+    public function testNeplatnyOdkazAKotvaSaNeulozia(): void
+    {
+        $this->prihlas();
+        foreach ([['typ' => 'odkaz', 'url' => 'javascript:alert(1)', 'sk' => 'X'], ['typ' => 'kotva', 'stranka' => 'klub', 'kotva' => 'Zla kotva', 'sk' => 'X']] as $riadok) {
+            $o = $this->ulozMenu('klub', [$riadok]);
+            self::assertSame(422, $o->status);
+            self::assertSame(0, $this->nastaveniaVDb());
+            self::assertStringNotContainsString('javascript:alert(1)">', $o->telo, 'neplatný odkaz sa nevykreslí ako href');
+        }
+    }
+
+    public function testFormularMaDruhPolozkyAEscapujeOdkaz(): void
+    {
+        $this->prihlas();
+        $o = $this->ulozMenu('klub', [['typ' => 'odkaz', 'url' => 'https://example.sk/"><script>', 'sk' => 'X']]);
+        self::assertSame(422, $o->status);
+        self::assertStringNotContainsString('<script>', $o->telo);
+        self::assertStringContainsString('name="polozka[0][typ]"', $o->telo);
+        self::assertStringContainsString('<option value="odkaz" selected>Vlastný odkaz</option>', $o->telo);
+        self::assertStringContainsString('&quot;&gt;&lt;script&gt;', $o->telo);
+    }
+
     // ---------------------------------------------------------------- roly, CSRF, metódy
 
     public function testRolyCsrfAMetody(): void
@@ -321,7 +509,7 @@ final class VzhladTest extends DbTestCase
         $this->prihlas();
         $this->zverejnenie()->zverejni();
         $povodneHreben = (string) $this->webSubor(self::HREBEN, 'index.html');
-        self::assertSame(['Preteky', 'Novinky', 'Výzvy', 'Galéria', 'O klube'], $this->menu((string) $this->webSubor(self::KLUB, 'index.html')));
+        self::assertSame(['Preteky', 'Novinky', 'Výzvy', 'Galéria', 'O klube', '2 %'], $this->menu((string) $this->webSubor(self::KLUB, 'index.html')));
 
         $o = $this->ulozMenu('klub', self::riadky(['novinky', 'Správy', 'News'], ['preteky', 'Preteky'], ['hreben', 'Beh hrebeňom'], ['klub', 'Klub']));
         self::assertSame(303, $o->status, $o->telo);
@@ -495,12 +683,12 @@ final class VzhladTest extends DbTestCase
         $en = (string) $this->webSubor(self::HREBEN, 'en/index.html');
         self::assertStringContainsString('<a class="lang" href="en/" hreflang="en" lang="en" aria-label="English version">EN</a>', $sk);
         self::assertStringContainsString('aria-label="Hlavné menu"', $sk);
-        self::assertSame(['Preteky', 'Novinky', 'Výzvy', 'Galéria', 'O klube'], $this->menu($sk));
+        self::assertSame(['Preteky', 'Novinky', 'Výzvy', 'Galéria', 'O klube', '2 %'], $this->menu($sk));
         self::assertStringContainsString('</nav><a class="lang" href="en/"', $sk, 'prepínač je za menu (viditeľný aj na mobile)');
         self::assertStringContainsString('<a class="lang" href="./" hreflang="sk" lang="sk" aria-label="Slovenská verzia">SK</a>', $en);
         self::assertStringContainsString('<base href="../">', $en);
         self::assertStringContainsString('aria-label="Main menu"', $en);
-        self::assertSame(['Races', 'News', 'Challenges', 'Gallery', 'About the club'], $this->menu($en), 'EN menu bez nastavení = anglické predvolené');
+        self::assertSame(['Races', 'News', 'Challenges', 'Gallery', 'About the club', '2 %'], $this->menu($en), 'EN menu bez nastavení = anglické predvolené');
         self::assertStringContainsString('Čergovrun · Čergov in our legs. All uphill.', $en);
         self::assertStringContainsString('<html lang="en"', $en);
         self::assertStringNotContainsString('Čergov v nohách. Šicko do kopca.', $en);
@@ -542,7 +730,7 @@ final class VzhladTest extends DbTestCase
         self::assertSame(['Club news', 'Gallery', 'About <us>'], $this->menu((string) $this->webSubor(self::HREBEN, 'en/index.html')));
         self::assertStringContainsString('About &lt;us&gt;', (string) $this->webSubor(self::HREBEN, 'en/index.html'));
         // klub nemá nastavené menu, ostalo zo šablóny
-        self::assertSame(['Preteky', 'Novinky', 'Výzvy', 'Galéria', 'O klube'], $this->menu((string) $this->webSubor(self::KLUB, 'index.html')));
+        self::assertSame(['Preteky', 'Novinky', 'Výzvy', 'Galéria', 'O klube', '2 %'], $this->menu((string) $this->webSubor(self::KLUB, 'index.html')));
     }
 
     // ---------------------------------------------------------------- história a export
@@ -573,7 +761,7 @@ final class VzhladTest extends DbTestCase
         $prva = end($h);
         self::assertSame(303, $this->post('vzhlad_vratit', ['web' => 'klub', 'id' => (string) $prva['id']])->status);
         self::assertSame(0, $this->nastaveniaVDb());
-        self::assertSame(['Preteky', 'Novinky', 'Výzvy', 'Galéria', 'O klube'], $this->menu((string) $this->webSubor(self::KLUB, 'index.html')));
+        self::assertSame(['Preteky', 'Novinky', 'Výzvy', 'Galéria', 'O klube', '2 %'], $this->menu((string) $this->webSubor(self::KLUB, 'index.html')));
         // vrátenie vrátenia je možné
         $posledna = $n->historia(Nastavenia::KLUC_MENU . 'klub')[0];
         self::assertSame(303, $this->post('vzhlad_vratit', ['web' => 'klub', 'id' => (string) $posledna['id']])->status);
@@ -623,7 +811,7 @@ final class VzhladTest extends DbTestCase
     {
         $this->db->exec("INSERT INTO adm_nastavenia (kluc, hodnota, upravene) VALUES ('vzhlad.menu.klub', 'nie je json', NOW()), ('vzhlad.patika', '[1,2]', NOW())");
         $this->zverejnenie()->zverejni();
-        self::assertSame(['Preteky', 'Novinky', 'Výzvy', 'Galéria', 'O klube'], $this->menu((string) $this->webSubor(self::KLUB, 'index.html')));
+        self::assertSame(['Preteky', 'Novinky', 'Výzvy', 'Galéria', 'O klube', '2 %'], $this->menu((string) $this->webSubor(self::KLUB, 'index.html')));
         self::assertStringContainsString('Čergov v nohách. Šicko do kopca.', (string) $this->webSubor(self::KLUB, 'klub/index.html'));
     }
 }

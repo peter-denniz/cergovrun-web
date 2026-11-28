@@ -31,6 +31,8 @@ final class SablonaVzhladu
         return $vyber . '<h2>Menu webu: ' . $e($weby[$web] ?? $web) . '</h2>'
             . '<p class="male">' . ($menuNastavene ? 'Menu je nastavené tu.' : 'Zatiaľ sa používa menu zo šablóny (tabuľka dole ho ukazuje).')
             . ' Každý web (klub, Beh hrebeňom, Umirak) má vlastné menu: po uložení sa zmena hneď zverejní len na tomto webe, ak nezaškrtnete „na všetkých troch weboch“.'
+            . ' Položka môže byť stránka webu, kotva na stránke (stránka + #kotva, napr. klub-dane = časť o 2 % v O klube) alebo vlastný odkaz'
+            . ' (https://… alebo cesta na webe, napr. /klub/); vyplňte len polia pre zvolený druh.'
             . ' Šípky ↑ ↓ menia poradie len vo formulári, na web ide až po uložení.'
             . ' Anglický názov sa použije len na anglickej stránke Behu hrebeňom (odkaz EN vpravo v jeho menu); ak je prázdny, vezme sa základný anglický názov.</p>'
             . self::chyby($chybyMenu) . Sablony::sprava($infoMenu)
@@ -66,8 +68,18 @@ final class SablonaVzhladu
             foreach (Vzhlad::STRANKY as $kluc => [, , $sk]) {
                 $moznosti .= '<option value="' . $e($kluc) . '"' . ($kluc === $r['stranka'] ? ' selected' : '') . '>' . $e($sk) . '</option>';
             }
+            $typ = $r['typ'] ?? 'stranka';
+            $druhy = '';
+            foreach (['stranka' => 'Stránka webu', 'kotva' => 'Kotva na stránke', 'odkaz' => 'Vlastný odkaz'] as $k => $nazov) {
+                $druhy .= '<option value="' . $k . '"' . ($k === $typ ? ' selected' : '') . '>' . $nazov . '</option>';
+            }
             $h .= '<div class="riadok">'
+                . '<label>Druh položky <select name="polozka[' . $i . '][typ]">' . $druhy . '</select></label>'
                 . '<label>Stránka <select name="polozka[' . $i . '][stranka]">' . $moznosti . '</select></label>'
+                . '<label>Kotva <input type="text" title="Len pre druh Kotva na stránke, napr. klub-dane" name="polozka[' . $i . '][kotva]" value="' . $e($r['kotva'] ?? '')
+                . '" maxlength="' . Vzhlad::MAX_KOTVA . '" pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="klub-dane"></label>'
+                . '<label>Odkaz <input type="text" title="Len pre druh Vlastný odkaz" name="polozka[' . $i . '][url]" value="' . $e($r['url'] ?? '')
+                . '" maxlength="' . Vzhlad::MAX_URL . '" placeholder="https://… alebo /cesta/"></label>'
                 . '<label>Názov (SK) <input type="text" name="polozka[' . $i . '][sk]" value="' . $e($r['sk']) . '" maxlength="' . Vzhlad::MAX_NAZOV . '"></label>'
                 . '<label class="en">Názov (EN) <input type="text" name="polozka[' . $i . '][en]" value="' . $e($r['en']) . '" maxlength="' . Vzhlad::MAX_NAZOV . '"></label>'
                 . '<span class="nastroje">'

@@ -131,24 +131,47 @@ final class Nastavenia
         $videne = [];
         foreach (is_array($riadky) ? array_values($riadky) : [] as $i => $r) {
             $n = $i + 1;
-            $stranka = is_array($r) && is_string($r['stranka'] ?? null) ? $r['stranka'] : '';
-            if ($stranka === '') {
+            $r = is_array($r) ? $r : [];
+            $pole = static fn (string $k): string => is_string($r[$k] ?? null) ? trim($r[$k]) : '';
+            $typ = $pole('typ') === '' ? 'stranka' : $pole('typ');
+            $stranka = $pole('stranka');
+            $url = $pole('url');
+            $kotva = $pole('kotva');
+            if (!in_array($typ, Vzhlad::TYPY, true)) {
+                $chyby[] = "Položka {$n}: neznámy druh položky.";
                 continue;
             }
-            if (!isset(Vzhlad::STRANKY[$stranka])) {
-                $chyby[] = "Položka {$n}: neznáma stránka.";
+            // prázdny riadok (nič nevybraté ani nevyplnené pre svoj druh) sa preskočí
+            if (match ($typ) {'stranka' => $stranka === '', 'odkaz' => $url === '' && $pole('sk') === '', default => $stranka === '' && $kotva === ''}) {
                 continue;
             }
-            if (isset($videne[$stranka])) {
-                $chyby[] = "Položka {$n}: stránka „" . Vzhlad::STRANKY[$stranka][2] . '“ je v menu už raz.';
-            }
-            $videne[$stranka] = true;
             $sk = self::text($r['sk'] ?? '', Vzhlad::MAX_NAZOV, "Položka {$n}: názov", $chyby);
             $en = self::text($r['en'] ?? '', Vzhlad::MAX_NAZOV, "Položka {$n}: anglický názov", $chyby);
+            if ($typ !== 'odkaz') {
+                if (!isset(Vzhlad::STRANKY[$stranka])) {
+                    $chyby[] = "Položka {$n}: " . ($stranka === '' ? 'vyberte stránku.' : 'neznáma stránka.');
+                    continue;
+                }
+            } else {
+                $stranka = '';
+            }
+            if ($typ === 'stranka') {
+                if (isset($videne[$stranka])) {
+                    $chyby[] = "Položka {$n}: stránka „" . Vzhlad::STRANKY[$stranka][2] . '“ je v menu už raz.';
+                }
+                $videne[$stranka] = true;
+            } elseif ($typ === 'kotva' && !Vzhlad::jeKotva($kotva)) {
+                $chyby[] = "Položka {$n}: kotva smie mať len malé písmená bez diakritiky, číslice a pomlčky, napr. klub-dane (najviac " . Vzhlad::MAX_KOTVA . ' znakov).';
+            } elseif ($typ === 'odkaz' && !Vzhlad::jeAdresaMenu($url)) {
+                $chyby[] = "Položka {$n}: odkaz musí začínať http:// alebo https:// alebo byť cesta na webe (napr. /klub/); nie javascript: ani iná schéma (najviac " . Vzhlad::MAX_URL . ' znakov).';
+            }
             if ($sk === '') {
                 $chyby[] = "Položka {$n}: slovenský názov je povinný.";
             }
-            $polozky[] = ['stranka' => $stranka, 'sk' => $sk, 'en' => $en];
+            $polozka = Vzhlad::polozka($typ, $stranka, $url, $kotva, $sk, $en);
+            if ($polozka !== null) {
+                $polozky[] = $polozka;
+            }
         }
         if (count($polozky) > Vzhlad::MAX_POLOZIEK) {
             $chyby[] = 'Menu môže mať najviac ' . Vzhlad::MAX_POLOZIEK . ' položiek.';
