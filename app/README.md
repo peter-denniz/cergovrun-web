@@ -83,6 +83,17 @@ prihlásenie redaktora (Používatelia = 403), Zabudnuté heslo.
 Import odmietne typ, ktorý už v DB je (`--prepis` ho zmaže a nahrá znova); export dáva len zverejnené položky
 (`--vsetko` aj koncepty). Kód: `app/src/Obsah/` (`Typy` súbory a typy, `Formatovac` tvar JSON, `Import`, `Export`).
 
+### Generátor webov (krok 4)
+```powershell
+& "$t\php\php.exe" app\generuj.php cielovy-priecinok [--nahlad] [--adresy weby.netlify.json] [--spoj] [--z-db]
+```
+Prepis `nastroje/zostav.py` s bajtovo rovnakým výstupom (prepínače ako v Pythone; `--z-db` vezme `data/` z DB cez
+`Obsah\Export`, inak z `data/` repa). Cieľ musí byť mimo repa alebo v `dist/`. Každý web sa zostaví do dočasného
+`cieľ/.generuje-*` a vymení premenovaním (starý → `.stary-*` → zmaže sa); iné priečinky v cieli ostanú.
+Kód `app/src/Generator/`: `Generator` (zostav, spoj, zverejni), `Css` (uzavretie CSS pod `#rozsah`), `Sablona`
+(značky `{{...}}`), `Py` (správanie Pythonu: strip, html.escape, json.dumps, konce riadkov), `Subory`.
+Test `GeneratorTest` spustí `python nastroje/zostav.py` (Python musí byť na PATH) a porovná všetko bajt po bajte.
+
 Testy (DB `cergovrun_test` sa pri každom teste **zmaže a vytvorí nanovo**; iné nastavenie v kópii `vyvoj\phpunit.xml`):
 ```powershell
 & "$t\php\php.exe" vyvoj\vendor\bin\phpunit -c vyvoj

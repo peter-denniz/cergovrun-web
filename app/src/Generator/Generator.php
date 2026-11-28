@@ -1,0 +1,243 @@
+<?php
+declare(strict_types=1);
+
+namespace Cergovrun\Generator;
+
+use RuntimeException;
+use Throwable;
+
+/**
+ * Generátor statických webov, prepis nastroje/zostav.py (výstup musí byť bajtovo rovnaký, overuje GeneratorTest).
+ * Šablóny, rám a spoločné súbory berie zo $zdroj (koreň repa), obsah `data/` zo $zdrojDat: buď `data/` repa,
+ * alebo priečinok, do ktorého ho práve vyexportovala DB (Obsah\Export).
+ *
+ * zostav() a spoj() robia presne to, čo rovnomenné funkcie v Pythone (prepíšu cieľ na mieste);
+ * zverejni() je to isté ako `zostav.py [--spoj]`, ale cez dočasný priečinok a premenovanie (pre zverejnenie, krok 5).
+ */
+final class Generator
+{
+    private readonly string $zdrojDat;
+
+    public function __construct(private readonly string $zdroj, ?string $zdrojDat = null)
+    {
+        $this->zdrojDat = $zdrojDat ?? $zdroj . '/data';
+    }
+
+    /** @return array<string, mixed> */
+    public function stranky(): array
+    {
+        return Py::citajJson($this->zdroj . '/stranky/stranky.json');
+    }
+
+    /** @return array<string, array<string, mixed>> */
+    public function weby(?string $subor = null): array
+    {
+        return Py::citajJson($subor ?? $this->zdroj . '/weby.json');
+    }
+
+    /** Kópia weby.json s lokálnymi adresami http://localhost:<port>/ (adresy_nahladu). */
+    public static function adresyNahladu(array $weby, array $stranky): array
+    {
+        $von = [];
+        foreach ($weby as $k => $v) {
+            $v['adresa'] = 'http://localhost:' . self::povinne(self::povinne($stranky, (string) $k), 'nahlad') . '/';
+            $von[$k] = $v;
+        }
+        return $von;
+    }
+
+    /** HTML jednej stránky z rámu (stranka() v Pythone). */
+    public function stranka(string $ram, string $web, array $s, array $weby, mixed $obrazok = ''): string
+    {
+        $vystup = (string) self::povinne($s, 'vystup');
+        $hlbka = substr_count($vystup, '/');
+        $webyJson = str_replace('</', '<\\/', Py::jsonDumps($weby));
+        $obsah = Py::citajText($this->zdroj . '/stranky/' . self::povinne($s, 'sablona'));
+        $adresa = (string) self::povinne(self::povinne($weby, $web), 'adresa');
+        if (Py::pravda($s['chyba'] ?? null)) {
+            // stránku chyby server vráti na ľubovoľnej adrese, preto relatívne cesty berie od koreňa webu
+            $cesta = Py::urlsplit($adresa)['path'];
+            $base = '<base href="' . Py::escape($cesta !== '' ? $cesta : '/') . "\">\n";
+        } else {
+            // stránka v podpriečinku (novinky/) berie spoločné súbory a dáta z koreňa webu
+            $base = $hlbka ? '<base href="' . str_repeat('../', $hlbka) . "\">\n" : '';
+        }
+        $obrazok = array_key_exists('obrazok', $s) ? $s['obrazok'] : $obrazok;
+        $css = '';
+        foreach ($s['css'] ?? [] as $c) {
+            $css .= "<link rel=\"stylesheet\" href=\"stranky/{$c}\">\n";
+        }
+        $skripty = '';
+        foreach ($s['js'] ?? [] as $j) {
+            $skripty .= "<script src=\"stranky/{$j}\"></script>\n";
+        }
+        $hodnoty = [
+            'web' => $web,
+            'titul' => Py::escape((string) self::povinne($s, 'titul')),
+            'popis' => Py::escape((string) self::povinne($s, 'popis')),
+            'hlava' => Py::pravda($s['chyba'] ?? null) ? "<meta name=\"robots\" content=\"noindex\">\n" : '',
+            'adresa' => Py::escape($adresa . Py::regex('~(^|/)index\.html$~', '$1', $vystup)),
+            'obrazok' => Py::pravda($obrazok) ? Py::escape(Sablona::absolutna($weby, (string) $obrazok)) : '',
+            'base' => $base,
+            'css' => $css,
+            'obsah' => Sablona::dopln($obsah, [], $weby),
+            'weby' => $webyJson,
+            'skripty' => $skripty,
+        ];
+        return Sablona::dopln($ram, $hodnoty, $weby);
+    }
+
+    /**
+     * Zostaví všetky weby do $ciel/<priecinok>/ (existujúci priečinok webu zmaže). Vráti [kľúč webu => priečinok].
+     * @return array<string, string>
+     */
+    public function zostav(string $ciel, bool $nahlad = false, ?array $weby = null): array
+    {
+        $stranky = $this->stranky();
+        $weby ??= $this->weby();
+        if ($nahlad) {
+            $weby = self::adresyNahladu($weby, $stranky);
+        }
+        $ram = Py::citajText($this->zdroj . '/spolocne/ram.html');
+        $hotove = [];
+        foreach ($stranky as $web => $conf) {
+            $web = (string) $web;
+            if (str_starts_with($web, '_')) {
+                continue;
+            }
+            if (!array_key_exists($web, $weby)) {
+                throw new RuntimeException("web {$web} nie je vo weby.json");
+            }
+            $von = Subory::cesta($ciel, (string) self::povinne($conf, 'priecinok'));
+            Subory::zmaz($von);
+            Subory::kopiruj($this->zdroj . '/spolocne', $von . '/spolocne', ['ram.html']);
+            Subory::kopiruj($this->zdrojDat, $von . '/data', ['README.md']);
+            foreach ($conf['subory'] ?? [] as $p) {
+                Subory::kopiruj(Subory::cesta($this->zdroj, $p), Subory::cesta($von, $p));
+            }
+            foreach (self::povinne($conf, 'stranky') as $s) {
+                foreach ($s['css'] ?? [] as $c) {
+                    $css = Py::citajText($this->zdroj . '/stranky/' . $c);
+                    if (Py::pravda($s['rozsah'] ?? null)) {
+                        $css = Css::predpona($css, (string) $s['rozsah']) . "\n";
+                    }
+                    Subory::zapis(Subory::cesta($von, 'stranky/' . $c), $css);
+                }
+                foreach ($s['js'] ?? [] as $j) {
+                    Subory::zapis(Subory::cesta($von, 'stranky/' . $j), Py::citajText($this->zdroj . '/stranky/' . $j));
+                }
+                Subory::zapis(
+                    Subory::cesta($von, (string) self::povinne($s, 'vystup')),
+                    $this->stranka($ram, $web, $s, $weby, $conf['obrazok'] ?? '')
+                );
+                if (Py::pravda($s['chyba'] ?? null)) {
+                    // Apache (Websupport) vráti pri neexistujúcej adrese túto stránku; Netlify berie 404.html sám
+                    Subory::zapis($von . '/.htaccess', "ErrorDocument 404 /{$s['vystup']}\n");
+                }
+            }
+            $hotove[$web] = $von;
+        }
+        return $hotove;
+    }
+
+    /**
+     * Weby na rovnakej doméne poskladá do $ciel/<doména>/ podľa ciest v adresách (spoj() v Pythone).
+     * @param array<string, string> $hotove
+     * @return array<string, string> [doména => priečinok]
+     */
+    public static function spoj(array $hotove, array $weby, string $ciel): array
+    {
+        $domeny = [];
+        foreach ($hotove as $web => $priecinok) {
+            $adresa = Py::urlsplit((string) self::povinne(self::povinne($weby, (string) $web), 'adresa'));
+            $domeny[$adresa['netloc']][] = [trim($adresa['path'], '/'), $priecinok];
+        }
+        $von = [];
+        foreach ($domeny as $domena => $casti) {
+            $domena = (string) $domena;
+            $spolu = rtrim($ciel, '\\/') . '/' . str_replace(':', '_', $domena);
+            Subory::zmaz($spolu);
+            // najprv koreň, potom hlbšie cesty (usort je stabilný); zhodný súbor z dvoch webov je chyba
+            $hlbka = static fn (string $c): int => substr_count($c, '/') + ($c !== '' ? 1 : 0);
+            usort($casti, static fn (array $a, array $b): int => $hlbka($a[0]) <=> $hlbka($b[0]));
+            foreach ($casti as [$cesta, $priecinok]) {
+                $kam = Subory::cesta($spolu, $cesta);
+                if ($cesta !== '' && is_dir($kam) && !Subory::jePrazdny($kam)) {
+                    throw new RuntimeException("{$domena}/{$cesta} už obsadil iný web");
+                }
+                Subory::kopiruj($priecinok, $kam, [], true);
+            }
+            $von[$domena] = $spolu;
+        }
+        return $von;
+    }
+
+    /**
+     * Zostaví weby (ako `zostav.py [--nahlad] [--spoj]`) do dočasného priečinka v $ciel a potom každý hotový
+     * priečinok vymení premenovaním: starý -> .stary-*, nový -> miesto starého, starý sa zmaže. Pri chybe pred
+     * výmenou ostane $ciel nezmenený. Vráti [kľúč webu alebo doména => priečinok].
+     * Pri $spoj berie domény z adries bez náhľadu (rovnako ako zostav.py --nahlad --spoj).
+     * @return array<string, string>
+     */
+    public function zverejni(string $ciel, bool $nahlad = false, ?array $weby = null, bool $spoj = false): array
+    {
+        Subory::priecinok($ciel);
+        $ciel = rtrim($ciel, '\\/');
+        $id = bin2hex(random_bytes(4));
+        $docasny = "{$ciel}/.generuje-{$id}";
+        try {
+            if ($spoj) {
+                $hotove = $this->zostav("{$docasny}/_weby", $nahlad, $weby);
+                $nove = self::spoj($hotove, $weby ?? $this->weby(), $docasny);
+                Subory::zmaz("{$docasny}/_weby");
+            } else {
+                $nove = $this->zostav($docasny, $nahlad, $weby);
+            }
+        } catch (Throwable $e) {
+            Subory::zmaz($docasny);
+            throw $e;
+        }
+        $vysledok = [];
+        $stare = [];
+        try {
+            foreach ($nove as $kluc => $priecinok) {
+                $nazov = basename($priecinok);
+                $finalny = "{$ciel}/{$nazov}";
+                if (file_exists($finalny)) {
+                    $stary = "{$ciel}/.stary-{$id}-{$nazov}";
+                    if (!rename($finalny, $stary)) {
+                        throw new RuntimeException("Premenovanie {$finalny} zlyhalo");
+                    }
+                    $stare[$finalny] = $stary;
+                }
+                if (!rename($priecinok, $finalny)) {
+                    throw new RuntimeException("Premenovanie {$priecinok} na {$finalny} zlyhalo");
+                }
+                $vysledok[$kluc] = $finalny;
+            }
+        } catch (Throwable $e) {
+            // vrátiť, čo sa už vymenilo: nové preč, staré späť
+            foreach ($vysledok as $finalny) {
+                Subory::zmaz($finalny);
+            }
+            foreach ($stare as $finalny => $stary) {
+                @rename($stary, $finalny);
+            }
+            Subory::zmaz($docasny);
+            throw $e;
+        }
+        foreach ($stare as $stary) {
+            Subory::zmaz($stary);
+        }
+        Subory::zmaz($docasny);
+        return $vysledok;
+    }
+
+    private static function povinne(mixed $pole, string $kluc): mixed
+    {
+        if (!is_array($pole) || !array_key_exists($kluc, $pole)) {
+            throw new RuntimeException("chýba kľúč {$kluc}");
+        }
+        return $pole[$kluc];
+    }
+}
