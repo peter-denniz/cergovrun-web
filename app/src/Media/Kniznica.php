@@ -45,15 +45,18 @@ final class Kniznica
     }
 
     /** Nahratie fotky: overenie, varianty bez EXIF, záznam v DB. Vráti id. */
-    public function pridajFotku(string $docasny, string $povodneMeno, string $popis, int $kto): int
+    public function pridajFotku(string $docasny, string $povodneMeno, string $popis, int $kto, string $datumFotenia = ''): int
     {
         $popis = self::overPopis($popis, 200);
         $priecinok = $this->ulozisko() . '/fotky';
         Subory::priecinok($priecinok);
         $nazov = bin2hex(random_bytes(8));
+        // dátum od prehliadača (ten fotku zmenšil, čím EXIF zanikol); ak chýba alebo je zlý, skúsi sa EXIF pôvodného súboru
+        $teraz = ($this->teraz)();
+        $datum = Limity::overDatum($datumFotenia, $teraz) ?? Limity::overDatum(Spracovanie::datumZExif($docasny), $teraz);
         $v = $this->spracovanie->fotka($docasny, $priecinok, $nazov);
         try {
-            $this->vloz('fotka', $nazov, $v['typ'], $v['sirka'], $v['vyska'], $v['varianty'], $v['velkost'], $povodneMeno, $popis, $kto);
+            $this->vloz('fotka', $nazov, $v['typ'], $v['sirka'], $v['vyska'], $v['varianty'], $v['velkost'], $povodneMeno, $popis, $kto, $datum);
         } catch (Throwable $e) {
             foreach ($v['varianty'] as [, , $subor]) {
                 @unlink($priecinok . '/' . $subor);
@@ -234,12 +237,12 @@ final class Kniznica
 
     /** @param list<array{0:int,1:int,2:string}> $varianty */
     private function vloz(string $druh, string $nazov, string $typ, int $w, int $h, array $varianty, int $velkost,
-        string $povodneMeno, string $popis, int $kto): void
+        string $povodneMeno, string $popis, int $kto, ?string $datumFotenia = null): void
     {
-        $this->db->prepare('INSERT INTO adm_media (druh, nazov, typ, sirka, vyska, varianty, velkost, povodne_meno, popis, nahral, nahrate)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')->execute([$druh, $nazov, $typ, $w, $h,
+        $this->db->prepare('INSERT INTO adm_media (druh, nazov, typ, sirka, vyska, varianty, velkost, povodne_meno, popis, nahral, nahrate, datum_fotenia)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')->execute([$druh, $nazov, $typ, $w, $h,
             json_encode($varianty, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES), $velkost, self::cisteMeno($povodneMeno), $popis,
-            $kto, ($this->teraz)()->format('Y-m-d H:i:s')]);
+            $kto, ($this->teraz)()->format('Y-m-d H:i:s'), $datumFotenia]);
     }
 
     /** @return list<array{0:int,1:int,2:string}> */
@@ -258,6 +261,7 @@ final class Kniznica
             'sirka' => (int) $r['sirka'], 'vyska' => (int) $r['vyska'], 'varianty' => self::varianty((string) $r['varianty']),
             'velkost' => (int) $r['velkost'], 'povodne_meno' => (string) $r['povodne_meno'], 'popis' => (string) $r['popis'],
             'nahrate' => (string) $r['nahrate'], 'nahral' => (string) $r['kto'],
+            'datum_fotenia' => isset($r['datum_fotenia']) ? (string) $r['datum_fotenia'] : null,
         ];
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Cergovrun\Admin;
 
 use Cergovrun\Media\Kniznica;
+use Cergovrun\Media\Limity;
 use Cergovrun\Obsah\Galeria;
 use Cergovrun\Obsah\Zverejnenie;
 use DomainException;
@@ -129,11 +130,14 @@ final class MediaAkcie
         $ok = 0;
         $chyby = [];
         $nove = [];
-        foreach ($subory as $s) {
+        // datumy[i] = dátum fotenia i-teho súboru, ktorý prečítal prehliadač pred zmenšením (prázdny = neznámy)
+        $datumy = is_array($p->post['datumy'] ?? null) ? array_values($p->post['datumy']) : [];
+        foreach (array_values($subory) as $i => $s) {
             $meno = Kniznica::cisteMeno($s['meno']);
             try {
                 self::overNahratie($s);
-                $nove[] = $this->kniznica->pridajFotku($s['cesta'], $meno, $popis, (int) $ja['id']);
+                $datum = is_string($datumy[$i] ?? null) ? $datumy[$i] : '';
+                $nove[] = $this->kniznica->pridajFotku($s['cesta'], $meno, $popis, (int) $ja['id'], $datum);
                 $ok++;
             } catch (DomainException $e) {
                 $chyby[] = ($meno !== '' ? $meno : 'súbor') . ': ' . $e->getMessage();
@@ -285,13 +289,7 @@ final class MediaAkcie
     /** @param array{meno:string, cesta:string, chyba:int} $s */
     private static function overNahratie(array $s): void
     {
-        $chyba = match ($s['chyba']) {
-            UPLOAD_ERR_OK => null,
-            UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => 'Súbor je príliš veľký.',
-            UPLOAD_ERR_PARTIAL => 'Súbor sa nenahral celý, skúste to znova.',
-            UPLOAD_ERR_NO_FILE => 'Nebol vybraný žiadny súbor.',
-            default => 'Nahratie zlyhalo na serveri.',
-        };
+        $chyba = Limity::chybaNahratia($s['chyba']);
         if ($chyba !== null) {
             throw new DomainException($chyba);
         }

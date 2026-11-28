@@ -87,10 +87,9 @@ final class Web
                 $vyzvy,
             );
             $metoda = (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET');
-            if ($metoda === 'POST' && $_POST === [] && $_FILES === [] && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
+            if (self::prekrocilLimit($metoda, $_POST, $_FILES, (int) ($_SERVER['CONTENT_LENGTH'] ?? 0))) {
                 // nad post_max_size PHP zahodí celé telo (aj CSRF) – jasná správa namiesto „Formulár vypršal“
-                $odpoved = new Odpoved(413, Sablony::stranka('Príliš veľké nahratie', Sablony::sprava('Súbory sú spolu príliš veľké (server prijme najviac '
-                    . ini_get('post_max_size') . 'B naraz). Nahrajte menej alebo menšie súbory.', true)
+                $odpoved = new Odpoved(413, Sablony::stranka('Príliš veľké nahratie', Sablony::sprava(\Cergovrun\Media\Limity::spravaPrekrocenia((int) $_SERVER['CONTENT_LENGTH']), true)
                     . '<p><a href="' . Sablony::e($cesta) . '?a=fotky">Späť</a></p>', $cesta, $relacia->csrfToken()));
                 self::posli($odpoved);
                 return;
@@ -115,6 +114,17 @@ final class Web
                 . '<p>Administrácia má chybu. Skúste to neskôr alebo kontaktujte správcu.</p>', ['Content-Type' => 'text/html; charset=utf-8']);
         }
         self::posli($odpoved);
+    }
+
+    /**
+     * POST s telom, ale prázdnym $_POST aj $_FILES = PHP zahodilo telo, lebo presiahlo post_max_size
+     * (zahodí sa aj CSRF, takže bez tejto kontroly by používateľ videl len „Formulár vypršal“).
+     * @param array<mixed> $post
+     * @param array<mixed> $files
+     */
+    public static function prekrocilLimit(string $metoda, array $post, array $files, int $contentLength): bool
+    {
+        return $metoda === 'POST' && $post === [] && $files === [] && $contentLength > 0;
     }
 
     private static function posli(Odpoved $odpoved): void

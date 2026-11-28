@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Cergovrun\Admin;
 
 use Cergovrun\Media\Kniznica;
+use Cergovrun\Media\Limity;
 use Cergovrun\Media\Spracovanie;
 
 /** HTML stránok Fotky, Galéria a Súbory (krok 6). Každá hodnota ide cez Sablony::e(), každý POST má CSRF. */
@@ -16,14 +17,18 @@ final class SablonyMedia
     public static function fotky(string $cesta, string $csrf, array $fotky, array $pouzitia): string
     {
         $c = Sablony::e($cesta);
-        $max = intdiv((new Spracovanie())->maxBajtovFotky, 1024 * 1024);
+        $max = Limity::najvacsiaFotka((new Spracovanie())->maxBajtovFotky);
+        $naraz = Limity::naraz();
         $html = '<form class="editor" method="post" enctype="multipart/form-data" action="' . $c . '?a=fotky_nahrat">' . Sablony::csrf($csrf)
-            . '<div class="pole"><label for="f-fotky">Nahrať fotky (JPEG, PNG alebo WebP, najviac ' . $max . ' MB, naraz najviac '
-            . MediaAkcie::MAX_NARAZ . ')</label><input id="f-fotky" data-pretiahnut type="file" name="fotky[]" accept="image/jpeg,image/png,image/webp" multiple required></div>'
+            . '<div class="pole"><label for="f-fotky">Nahrať fotky (JPEG, PNG alebo WebP, najviac ' . Limity::mb($max) . ' na fotku, naraz najviac '
+            . MediaAkcie::MAX_NARAZ . ' fotiek a ' . Limity::mb($naraz) . ')</label><input id="f-fotky" data-pretiahnut data-zmensit'
+            . ' data-max-subor="' . $max . '" data-max-naraz="' . ($naraz === PHP_INT_MAX ? 0 : $naraz) . '" data-strana="' . Limity::CIEL_STRANA . '"'
+            . ' type="file" name="fotky[]" accept="image/jpeg,image/png,image/webp" multiple required></div>'
             . '<div class="pole"><label for="f-popis">Popis fotky (pre nevidiacich; pri viacerých fotkách sa dá každej upraviť neskôr)</label>'
             . '<input id="f-popis" type="text" name="popis" maxlength="200"></div>'
-            . '<p class="male">Server fotku zmenší na šírky ' . implode(', ', Spracovanie::SIRKY) . ' px, otočí podľa fotoaparátu a odstráni'
-            . ' údaje EXIF (aj GPS polohu). Originál sa neukladá.</p>'
+            . '<p class="male">Veľké fotky prehliadač pred odoslaním sám zmenší (dlhšia strana najviac ' . Limity::CIEL_STRANA
+            . ' px), takže stačí vybrať originály z fotoaparátu. Server ich zmenší na šírky ' . implode(', ', Spracovanie::SIRKY)
+            . ' px, otočí podľa fotoaparátu a odstráni údaje EXIF (aj GPS polohu); ostane len dátum a čas odfotenia. Originál sa neukladá.</p>'
             . '<div class="tlacidla"><button class="hlavne" type="submit">Nahrať</button> <a class="tlacidlo" href="' . $c . '?a=galeria">Galéria webu</a></div></form>';
         if ($fotky === []) {
             return $html . '<p>Zatiaľ nie sú nahraté žiadne fotky.</p>';
@@ -33,7 +38,8 @@ final class SablonyMedia
             $id = (int) $m['id'];
             $kde = $pouzitia[$id] ?? [];
             $html .= '<tr><td><img src="' . $c . '?a=media_subor&amp;f=' . Sablony::e(rawurlencode(Kniznica::nahladovy($m))) . '" alt="" width="160" loading="lazy"'
-                . ' style="max-width:160px;height:auto"><br><span class="male">' . Sablony::e($m['povodne_meno']) . '</span></td>'
+                . ' style="max-width:160px;height:auto"><br><span class="male">' . Sablony::e($m['povodne_meno']) . '</span>'
+                . ($m['datum_fotenia'] !== null ? '<br><span class="male">Odfotené: ' . Sablony::e(date('j. n. Y H:i', (int) strtotime($m['datum_fotenia']))) . '</span>' : '') . '</td>'
                 . '<td><form method="post" action="' . $c . '?a=fotka_upravit">' . Sablony::csrf($csrf) . '<input type="hidden" name="id" value="' . $id . '">'
                 . '<input type="text" name="popis" maxlength="200" aria-label="Popis fotky" value="' . Sablony::e($m['popis']) . '"> <button type="submit">Uložiť</button></form>'
                 . ($kde !== [] ? '<p class="male">Používa sa: ' . Sablony::e(implode(', ', $kde)) . '</p>' : '') . '</td>'

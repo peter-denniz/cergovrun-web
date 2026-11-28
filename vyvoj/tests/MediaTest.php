@@ -18,6 +18,7 @@ use Cergovrun\Admin\Tokeny;
 use Cergovrun\Admin\Web;
 use Cergovrun\Generator\Subory;
 use Cergovrun\Media\Kniznica;
+use Cergovrun\Media\Limity;
 use Cergovrun\Media\Spracovanie;
 use Cergovrun\Obsah\Galeria;
 use Cergovrun\Obsah\Import;
@@ -248,14 +249,14 @@ final class MediaTest extends DbTestCase
         self::assertStringContainsString('animacia.gif: Súbor nie je fotka', $s);
         self::assertStringContainsString('bomba.png: Fotka má príliš veľké rozmery', $s);
         self::assertStringContainsString('kus.jpg:', $s);
-        self::assertStringContainsString('velka.jpg: Súbor je príliš veľký.', $s);
+        self::assertMatchesRegularExpression('/velka\.jpg: Súbor je väčší, než server prijme \(najviac \d+(,\d)? [KM]B na súbor\)/u', $s);
         self::assertSame([], $this->kniznica()->zoznam('fotka'));
         self::assertFalse(is_dir($this->tmp . '/media/fotky') && count(scandir($this->tmp . '/media/fotky')) > 2);
 
         // limit bajtov a pixelov podľa nastavenia
         $this->spracovanie = new Spracovanie(maxBajtovFotky: 1000, maxPixelov: 1_000_000);
         $this->post('fotky_nahrat', [], ['fotky' => [$this->nahraty(self::jpeg(800, 600), 'velka.jpg'), $this->nahraty(self::png(1200, 1000), 'm.png')]]);
-        self::assertStringContainsString('velka.jpg: Fotka je príliš veľká (najviac 0 MB)', $this->sprava());
+        self::assertStringContainsString('velka.jpg: Fotka je príliš veľká (najviac 1 KB)', $this->sprava());
         $this->spracovanie = new Spracovanie(maxPixelov: 1_000_000);
         $this->post('fotky_nahrat', [], ['fotky' => [$this->nahraty(self::png(1200, 1000), 'm.png')]]);
         self::assertStringContainsString('m.png: Fotka má príliš veľké rozmery', $this->sprava());
@@ -266,6 +267,65 @@ final class MediaTest extends DbTestCase
         $this->post('fotky_nahrat', ['popis' => '<img src=x onerror=alert(1)>'], ['fotky' => [$this->nahraty(self::jpeg(100, 100), 'a.jpg')]]);
         self::assertStringContainsString('nesmie obsahovať', $this->sprava());
         self::assertSame([], $this->kniznica()->zoznam('fotka'));
+    }
+
+    /** JPEG s EXIF: IFD0 → ukazovateľ na Exif IFD → DateTimeOriginal (0x9003) = $datum ("RRRR:MM:DD HH:MM:SS"). */
+    private static function jpegSDatumom(int $w, int $h, string $datum): string
+    {
+        $jpeg = self::jpeg($w, $h);
+        $tiff = "II\x2A\x00" . pack('V', 8)
+            . pack('v', 1) . pack('vvVV', 0x8769, 4, 1, 26) . pack('V', 0)   // IFD0: ExifIFD na offsete 26
+            . pack('v', 1) . pack('vvVV', 0x9003, 2, 20, 44) . pack('V', 0)  // ExifIFD: DateTimeOriginal na offsete 44
+            . $datum . "\x00";
+        $data = "Exif\x00\x00" . $tiff;
+        return substr($jpeg, 0, 2) . "\xFF\xE1" . pack('n', strlen($data) + 2) . $data . substr($jpeg, 2);
+    }
+
+    public function testDatumFotenia(): void
+    {
+        $this->prihlas();
+        // 1. dátum od prehliadača (zmenšená fotka EXIF nemá) sa uloží; datumy[i] patrí i-temu súboru
+        $this->post('fotky_nahrat', ['datumy' => ['2025-08-15 14:03:22', '2024-01-02T03:04:05', '']], ['fotky' => [
+            $this->nahraty(self::jpeg(300, 200), 'a.jpg'), $this->nahraty(self::jpeg(300, 200), 'b.jpg'), $this->nahraty(self::jpeg(300, 200), 'c.jpg'),
+        ]]);
+        $d = [];
+        foreach ($this->kniznica()->zoznam('fotka') as $m) {
+            $d[$m['povodne_meno']] = $m['datum_fotenia'];
+        }
+        ksort($d);
+        self::assertSame(['a.jpg' => '2025-08-15 14:03:22', 'b.jpg' => '2024-01-02 03:04:05', 'c.jpg' => null], $d);
+
+        // 2. neplatný dátum od klienta sa zahodí (fotka sa aj tak nahrá), nikdy nespadne
+        $this->post('fotky_nahrat', ['datumy' => ['2026-13-45 99:99:99']], ['fotky' => [$this->nahraty(self::jpeg(300, 200), 'zly.jpg')]]);
+        self::assertStringStartsWith('Nahraté fotky: 1.', $this->sprava());
+        self::assertNull($this->poslednaFotka()['datum_fotenia']);
+        $this->post('fotky_nahrat', ['datumy' => ['x']], ['fotky' => [$this->nahraty(self::jpeg(300, 200), 'zly2.jpg')]]);
+        self::assertNull($this->poslednaFotka()['datum_fotenia']);
+        $this->post('fotky_nahrat', ['datumy' => 'nie-pole'], ['fotky' => [$this->nahraty(self::jpeg(300, 200), 'zly3.jpg')]]);
+        self::assertStringStartsWith('Nahraté fotky: 1.', $this->sprava());
+
+        // 3. bez dátumu od klienta server prečíta EXIF DateTimeOriginal z originálu (nezmenšená fotka); klient má prednosť
+        $exif = self::jpegSDatumom(400, 300, '2023:07:09 06:30:00');
+        $this->post('fotky_nahrat', [], ['fotky' => [$this->nahraty($exif, 'exif.jpg')]]);
+        self::assertSame('2023-07-09 06:30:00', $this->poslednaFotka()['datum_fotenia']);
+        $this->post('fotky_nahrat', ['datumy' => ['2020-02-02 02:02:02']], ['fotky' => [$this->nahraty($exif, 'exif2.jpg')]]);
+        self::assertSame('2020-02-02 02:02:02', $this->poslednaFotka()['datum_fotenia']);
+        // výsledné varianty nemajú ani tento EXIF
+        foreach ($this->poslednaFotka()['varianty'] as [, , $subor]) {
+            self::assertStringNotContainsString('2023:07:09', (string) file_get_contents($this->tmp . '/media/fotky/' . $subor));
+        }
+    }
+
+    public function testNadlimitovaFotkaDostaneSrozumitelnuSlovenskuHlasku(): void
+    {
+        $this->prihlas();
+        $this->post('fotky_nahrat', [], ['fotky' => [['meno' => 'velka.jpg', 'cesta' => '', 'chyba' => UPLOAD_ERR_INI_SIZE]]]);
+        self::assertStringStartsWith('!', $this->sprava());
+        self::assertStringContainsString('velka.jpg: Súbor je väčší, než server prijme (najviac ' . Limity::mb(Limity::bajty((string) ini_get('upload_max_filesize'))) . ' na súbor)', $this->sprava());
+        // formulár oznamuje limity prehliadaču
+        $html = $this->get('fotky')->telo;
+        self::assertMatchesRegularExpression('/data-zmensit data-max-subor="\d+" data-max-naraz="\d+" data-strana="2500"/', $html);
+        self::assertStringContainsString('najviac ' . Limity::mb(Limity::najvacsiaFotka((new Spracovanie())->maxBajtovFotky)) . ' na fotku', $html);
     }
 
     public function testPrihlasenieCsrfAMetodyPriVsetkychAkciach(): void

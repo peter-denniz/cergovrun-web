@@ -53,7 +53,7 @@ final class Spracovanie
             throw new DomainException('Súbor je prázdny alebo sa nenahral.');
         }
         if ($bajty > $this->maxBajtovFotky) {
-            throw new DomainException('Fotka je príliš veľká (najviac ' . intdiv($this->maxBajtovFotky, 1024 * 1024) . ' MB).');
+            throw new DomainException('Fotka je príliš veľká (najviac ' . Limity::mb($this->maxBajtovFotky) . ').');
         }
         $info = @getimagesize($vstup);
         if ($info === false || !isset(self::TYPY_FOTIEK[$info[2]])) {
@@ -151,6 +151,24 @@ final class Spracovanie
         $exif = @exif_read_data($subor, 'IFD0');
         $o = is_array($exif) ? (int) ($exif['Orientation'] ?? 1) : 1;
         return $o >= 1 && $o <= 8 ? $o : 1;
+    }
+
+    /** EXIF DateTimeOriginal (potom Digitized, DateTime) z JPEG ako text "RRRR:MM:DD HH:MM:SS"; inak prázdny reťazec. */
+    public static function datumZExif(string $subor): string
+    {
+        if (!function_exists('exif_read_data') || !is_file($subor)) {
+            return '';
+        }
+        $exif = @exif_read_data($subor, 'EXIF');
+        if (!is_array($exif)) {
+            return '';
+        }
+        foreach (['DateTimeOriginal', 'DateTimeDigitized', 'DateTime'] as $k) {
+            if (isset($exif[$k]) && is_string($exif[$k]) && trim($exif[$k]) !== '') {
+                return $exif[$k];
+            }
+        }
+        return '';
     }
 
     /** Otočí a zrkadlí obrázok tak, aby sedel s EXIF orientáciou (imagerotate otáča proti smeru hodín). */
