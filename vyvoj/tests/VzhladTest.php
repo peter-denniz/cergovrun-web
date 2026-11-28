@@ -649,6 +649,17 @@ final class VzhladTest extends DbTestCase
         self::assertStringContainsString('>Back to home</a>', $en);
     }
 
+    public function testNeulozenaPatickaPredvyplniSiete(): void
+    {
+        $this->prihlas();
+        $t = $this->get('vzhlad')->telo;
+        self::assertStringContainsString('name="instagram" value="https://www.instagram.com/beh_hrebenom_cergova/"', $t);
+        self::assertStringContainsString('name="strava" value="https://www.strava.com/clubs/CergovRun"', $t);
+        self::assertStringContainsString('name="facebook" value="https://www.facebook.com/people/', $t);
+        self::assertStringNotContainsString('zasrun', $t);
+        self::assertSame(0, $this->nastaveniaVDb(), 'predvyplnenie nič neukladá');
+    }
+
     public function testNeplatnaPatickaSaNeulozi(): void
     {
         $this->prihlas();

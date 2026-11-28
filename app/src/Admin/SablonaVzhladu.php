@@ -195,10 +195,18 @@ final class SablonaVzhladu
         return '<h3>' . Sablony::e($nadpis) . '</h3><table><thead><tr><th>Kedy</th><th>Kto</th><th>Čo</th><th></th></tr></thead><tbody>' . $r . '</tbody></table>';
     }
 
-    /** Model pätičky pre prázdny formulár. @return array<string, mixed> */
-    public static function prazdnaPatika(): array
+    /**
+     * Model pätičky pre formulár, keď nie je nič uložené: siete ako v statickej pätičke úvodu klubu
+     * (`stranky/klub/uvod.html`, Facebook, Instagram, Strava klub); bez „Pridaj sa“ a ZASRUN. Výstup webu sa tým nemení,
+     * kým pätičku nikto neuloží. @return array<string, mixed>
+     */
+    public static function predvolenaPatika(): array
     {
         return ['text' => ['sk' => '', 'en' => ''], 'kontakt' => ['sk' => '', 'en' => ''], 'adresa' => ['sk' => '', 'en' => ''],
-            'siete' => ['facebook' => '', 'instagram' => '', 'strava' => ''], 'odkazy' => []];
+            'siete' => [
+                'facebook' => 'https://www.facebook.com/people/Beh-hrebe%C5%88om-%C4%8Cergova/100051324536911/',
+                'instagram' => 'https://www.instagram.com/beh_hrebenom_cergova/',
+                'strava' => 'https://www.strava.com/clubs/CergovRun',
+            ], 'odkazy' => []];
     }
 }

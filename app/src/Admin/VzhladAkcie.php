@@ -97,7 +97,7 @@ final class VzhladAkcie
         $obsah = Sablony::flash($this->relacia->vezmiSpravu()) . SablonaVzhladu::stranka(
             $this->cesta, $this->relacia->csrfToken(), $this->weby(), $web,
             $riadky ?? $ulozene ?? Vzhlad::predvoleneMenu(), $ulozene !== null, $chybyMenu, $info,
-            $patika ?? $ulozenaPatika ?? SablonaVzhladu::prazdnaPatika(), $ulozenaPatika !== null, $chybyPatika,
+            $patika ?? $ulozenaPatika ?? SablonaVzhladu::predvolenaPatika(), $ulozenaPatika !== null, $chybyPatika,
             $this->nastavenia->historia(Nastavenia::KLUC_MENU . $web), $this->nastavenia->historia(Nastavenia::KLUC_PATIKA),
             $this->modelSekcii($web, $sekcieRiadky, $chybySekcie, $infoSekcie)
         );
