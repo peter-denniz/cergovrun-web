@@ -30,6 +30,9 @@ final class Spracovanie
 
     public const SIRKY = [480, 960, 1920];
 
+    /** Menné priestory, v ktorých prehliadač spúšťa skripty aj v XML dokumente (GPX ich nesmie mať). */
+    public const NEBEZPECNE_NS = ['http://www.w3.org/1999/xhtml', 'http://www.w3.org/2000/svg', 'http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul'];
+
     public function __construct(
         public readonly int $maxBajtovFotky = 20 * 1024 * 1024,
         public readonly int $maxPixelov = 40_000_000,
@@ -199,8 +202,9 @@ final class Spracovanie
         }
         $jednotka = strtolower(substr($limit, -1));
         $bajty = (int) $limit * match ($jednotka) { 'g' => 1 << 30, 'm' => 1 << 20, 'k' => 1 << 10, default => 1 };
-        if ($bajty < $treba) {
-            ini_set('memory_limit', (string) (int) ceil($treba / (1 << 20)) . 'M');
+        if ($bajty < $treba && ini_set('memory_limit', (string) (int) ceil($treba / (1 << 20)) . 'M') === false) {
+            // bez dostatku pamäte by GD skončil fatálnou chybou, ktorá sa nedá zachytiť
+            throw new DomainException('Fotka je na tento server príliš veľká (rozmery). Zmenšite ju pred nahratím.');
         }
     }
 
@@ -220,8 +224,15 @@ final class Spracovanie
             }
             $koren = null;
             while ($r->read()) {
+                if ($r->nodeType === XMLReader::PI) {
+                    return false; // xml-stylesheet (XSLT) by z GPX v prehliadači urobil stránku
+                }
                 if ($r->nodeType === XMLReader::ELEMENT) {
                     $koren ??= $r->localName;
+                    // XML sa v prehliadači zobrazí ako dokument: skript v mennom priestore XHTML/SVG by sa spustil
+                    if (in_array($r->namespaceURI, self::NEBEZPECNE_NS, true) || strtolower($r->localName) === 'script') {
+                        return false;
+                    }
                 }
             }
             $r->close();

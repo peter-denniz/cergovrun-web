@@ -65,7 +65,8 @@ final class MediaAkcie
             };
         } catch (DomainException $e) {
             $this->relacia->nastavSpravu('!' . $e->getMessage());
-            return Odpoved::presmeruj($this->cesta . '?a=' . (str_starts_with($akcia, 'subor') ? 'subory' : 'fotky'));
+            $kam = str_starts_with($akcia, 'subor') ? 'subory' : (str_starts_with($akcia, 'galeria') ? 'galeria' : 'fotky');
+            return Odpoved::presmeruj($this->cesta . '?a=' . $kam);
         }
     }
 

@@ -399,8 +399,29 @@ final class MediaTest extends DbTestCase
         // cudzia cesta do galérie neprejde, stará verzia = súbežná úprava
         $o = $this->post('galeria_uloz', ['verzia' => '1', 'krok' => 'ulozit', 'fotky' => [['subor' => '../config/config.php', 'popis' => 'x']]]);
         self::assertSame(422, $o->status);
-        $this->post('galeria_uloz', ['verzia' => '1', 'krok' => 'ulozit', 'fotky' => $web['fotky']]);
+        $o = $this->post('galeria_uloz', ['verzia' => '1', 'krok' => 'ulozit', 'fotky' => $web['fotky']]);
         self::assertStringContainsString('!Galériu medzitým zmenil niekto iný', $this->sprava());
+        self::assertSame('/admin/?a=galeria', $o->hlavicky['Location']);
+        self::assertSame('/admin/?a=galeria', $this->post('galeria_zahodit')->hlavicky['Location']);
+        self::assertStringContainsString('!Galéria nemá neuverejnené zmeny', $this->sprava());
+    }
+
+    public function testNahladGalerieObsahujeFotkuZKniznice(): void
+    {
+        $this->prihlas();
+        $this->post('fotky_nahrat', ['popis' => 'Náhľadová'], ['fotky' => [$this->nahraty(self::jpeg(700, 500), 'n.jpg')]]);
+        $m = $this->poslednaFotka();
+        $album = (new Galeria($this->db, $this->hodiny()))->najdi();
+        $o = $this->post('galeria_uloz', ['verzia' => (string) $album['verzia'], 'krok' => 'nahlad', 'fotky' => $album['data']['fotky'],
+            'pridat' => Kniznica::webCesta($m)]);
+        self::assertSame(1, preg_match('/nahlad=([0-9a-f]{32})/', $o->hlavicky['Location'], $x), $o->hlavicky['Location']);
+        self::assertStringContainsString('index.php/nahlad/' . $x[1] . '/cergovrun.sk/#galeria', $this->get('galeria', ['nahlad' => $x[1]])->telo);
+        $s = $this->get('nahlad_subor', ['p' => $x[1] . '/cergovrun.sk/' . Kniznica::webCesta($m)]);
+        self::assertSame(200, $s->status);
+        self::assertSame('image/jpeg', $s->hlavicky['Content-Type']);
+        $g = $this->get('nahlad_subor', ['p' => $x[1] . '/cergovrun.sk/data/galeria.json']);
+        self::assertStringContainsString(Kniznica::webCesta($m), $g->telo);
+        self::assertFileDoesNotExist($this->tmp . '/web/cergovrun.sk/' . Kniznica::webCesta($m), 'náhľad nič nezverejnil');
     }
 
     public function testSuboryPdfAGpx(): void
@@ -429,6 +450,9 @@ final class MediaTest extends DbTestCase
             'xxe.gpx' => '<?xml version="1.0"?><!DOCTYPE gpx [<!ENTITY x SYSTEM "file:///etc/passwd">]><gpx>&x;</gpx>',
             'iny.gpx' => '<?xml version="1.0"?><kml></kml>',
             'zly.gpx' => '<gpx><trk>',
+            'xss.gpx' => '<gpx><script xmlns="http://www.w3.org/1999/xhtml">alert(1)</script></gpx>',
+            'svg.gpx' => '<gpx><svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/></gpx>',
+            'xsl.gpx' => '<?xml version="1.0"?><?xml-stylesheet type="text/xsl" href="x.xsl"?><gpx></gpx>',
             'fotka.pdf' => self::jpeg(50, 50),
         ];
         foreach ($zle as $meno => $obsah) {
