@@ -21,6 +21,8 @@ KOMENTAR = re.compile(r"/\*.*?\*/", re.S)
 KORENOVE = re.compile(r"^(:root|html|body)\b")
 SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 SABLONA_PRETEKU = "_pretek"
+SABLONA_VLASTNEJ = "_vlastna"
+SUBOR_VLASTNYCH = "vlastne-stranky.json"
 
 
 def nacitaj(cesta: Path):
@@ -156,7 +158,7 @@ def stranka(ram: str, web: str, s: dict, weby: dict, zdroj: Path, obrazok: str =
         "obrazok": html.escape(absolutna(weby, obrazok)) if obrazok else "",
         "base": base,
         "css": "".join(f'<link rel="stylesheet" href="stranky/{c}">\n' for c in s.get("css", [])),
-        "obsah": dopln(obsah, texty_sablony(zdroj, s["sablona"], prepis), weby),
+        "obsah": dopln(obsah, {**texty_sablony(zdroj, s["sablona"], prepis), **(hodnoty_vlastnej(s["vlastna"], weby) if "vlastna" in s else {})}, weby),
         "weby": weby_json,
         "skripty": "".join(f'<script src="stranky/{j}"></script>\n' for j in s.get("js", [])),
     }
@@ -199,6 +201,92 @@ def web_noveho_preteku(stranky: dict, slug: str, pretek: dict) -> dict:
     }
 
 
+# ---------- vlastné stránky z blokov (administrácia: Stránky › Nová stránka, data/vlastne-stranky.json) ----------
+
+POLIA_BLOKU = ("nadpis", "text", "obrazok", "alt", "odkaz_text", "odkaz", "subor", "subor_text")
+
+
+def _text(d: dict, kluc: str) -> str:
+    v = d.get(kluc)
+    return v if isinstance(v, str) else ""
+
+
+def vlastne_stranky(zdroj: Path, stranky: dict) -> dict:
+    """Vlastné stránky z data/vlastne-stranky.json podľa webu: {web: [stránka]}; súbor nemusí byť.
+    Web musí byť v stranky.json, slug platný, jedinečný na webe a nesmie byť prvou časťou výstupu webu (napr. novinky)."""
+    cesta = Path(zdroj) / "data" / SUBOR_VLASTNYCH
+    if SABLONA_VLASTNEJ not in stranky or not cesta.is_file():
+        return {}
+    data = nacitaj(cesta)
+    von = {}
+    for v in data if isinstance(data, list) else []:
+        web = v.get("web") if isinstance(v, dict) else None
+        slug = v.get("slug") if isinstance(v, dict) else None
+        if not isinstance(web, str) or web.startswith("_") or web not in stranky:
+            raise ValueError(f"vlastná stránka na neznámom webe: {web!r}")
+        obsadene = {s["vystup"].split("/")[0].removesuffix(".html") for s in stranky[web]["stranky"]}
+        obsadene |= {p.split("/")[0] for p in stranky[web].get("subory", [])}
+        if "en" in stranky[web]:
+            obsadene.add(stranky[web]["en"]["vystup"].split("/")[0])
+        if not je_slug(slug) or slug in obsadene or any(x["slug"] == slug for x in von.get(web, [])):
+            raise ValueError(f"neplatná alebo obsadená adresa vlastnej stránky: {web}/{slug!r}")
+        von.setdefault(web, []).append(v)
+    return von
+
+
+def vlastna_stranka(stranky: dict, v: dict) -> dict:
+    """Stránka (záznam ako v stranky.json) vlastnej stránky zo šablóny _vlastna."""
+    nazov = _text(v, "nazov") or v["slug"]
+    s = {**stranky[SABLONA_VLASTNEJ], "vystup": f"{v['slug']}/index.html", "titul": f"{nazov} · Čergovrun",
+         "popis": _text(v, "uvod") or nazov, "vlastna": v}
+    s.pop("_popis", None)
+    for b in bloky_vlastnej(v):
+        if b["obrazok"]:
+            s["obrazok"] = "klub " + b["obrazok"]  # knižnica médií a galéria sú na webe klubu
+            break
+    return s
+
+
+def bloky_vlastnej(v: dict) -> list:
+    """Bloky s textovými poľami (iné hodnoty = prázdny text); prázdny blok vypadne."""
+    von = []
+    for b in v.get("bloky") if isinstance(v.get("bloky"), list) else []:
+        b = {k: _text(b, k) for k in POLIA_BLOKU} if isinstance(b, dict) else {}
+        if b and (b["nadpis"] or b["text"] or b["obrazok"] or b["odkaz"] or b["subor"]):
+            von.append(b)
+    return von
+
+
+def hodnoty_vlastnej(v: dict, weby: dict) -> dict:
+    """Hodnoty značiek šablóny vlastnej stránky. Text bloku je HTML vyčistené administráciou (vkladá sa ako je),
+    ostatné sa escapujú; obrázky a súbory sú z knižnice na webe klubu, preto úplná adresa klubu."""
+    e = html.escape
+    klub = weby["klub"]["adresa"]
+    uvod = _text(v, "uvod")
+    bloky = ""
+    for b in bloky_vlastnej(v):
+        casti = []
+        if b["nadpis"]:
+            casti.append(f"<h2>{e(b['nadpis'])}</h2>")
+        if b["obrazok"]:
+            casti.append(f'<figure class="vl-obr"><img src="{e(klub + b["obrazok"])}" alt="{e(b["alt"])}" loading="lazy" decoding="async"></figure>')
+        if b["text"]:
+            casti.append(f'<div class="vl-text">{b["text"]}</div>')
+        akcie = []
+        if b["odkaz"]:
+            akcie.append(f'<a class="ghost" href="{e(b["odkaz"])}">{e(b["odkaz_text"] or b["odkaz"])}</a>')
+        if b["subor"]:
+            akcie.append(f'<a class="ghost" href="{e(klub + b["subor"])}" download>{e(b["subor_text"] or b["subor"].rsplit("/", 1)[-1])}</a>')
+        if akcie:
+            casti.append('<p class="vl-akcie">' + " ".join(akcie) + "</p>")
+        bloky += '   <article class="vl-blok">\n    ' + "\n    ".join(casti) + "\n   </article>\n"
+    return {
+        "nazov": e(_text(v, "nazov") or v["slug"]),
+        "uvod": f'  <p class="vl-uvod">{e(uvod)}</p>\n' if uvod else "",
+        "bloky": f'  <div class="vl-bloky">\n{bloky}  </div>\n' if bloky else "",
+    }
+
+
 def zostav(ciel: Path = KOREN / "dist", nahlad: bool = False, zdroj: Path = KOREN, weby: dict | None = None) -> dict:
     """Zostaví všetky weby. Vráti {kľúč webu: priečinok} (bez nových pretekov, tie sú v priečinku klubu)."""
     zdroj, ciel = Path(zdroj), Path(ciel)
@@ -214,6 +302,7 @@ def zostav(ciel: Path = KOREN / "dist", nahlad: bool = False, zdroj: Path = KORE
             weby[slug] = {"adresa": weby["klub"]["adresa"] + slug + "/"}
     vsetky = [(w, c) for w, c in stranky.items() if not w.startswith("_")]
     vsetky += [(slug, web_noveho_preteku(stranky, slug, p)) for slug, p in nove]
+    vlastne = vlastne_stranky(zdroj, stranky)
     ram = (zdroj / "spolocne" / "ram.html").read_text(encoding="utf-8")
     hotove = {}
     for web, conf in vsetky:
@@ -225,10 +314,11 @@ def zostav(ciel: Path = KOREN / "dist", nahlad: bool = False, zdroj: Path = KORE
         if von.exists():
             shutil.rmtree(von)
         shutil.copytree(zdroj / "spolocne", von / "spolocne", ignore=shutil.ignore_patterns("ram.html"))
-        shutil.copytree(zdroj / "data", von / "data", ignore=shutil.ignore_patterns("README.md", "texty.json"))
+        shutil.copytree(zdroj / "data", von / "data", ignore=shutil.ignore_patterns("README.md", "texty.json", SUBOR_VLASTNYCH))
         for p in conf.get("subory", []):
             shutil.copytree(zdroj / p, von / p)
-        for s in conf["stranky"]:
+        vlastne_webu = [] if conf.get("vnoreny") else [vlastna_stranka(stranky, v) for v in vlastne.get(web, [])]
+        for s in conf["stranky"] + vlastne_webu:
             for c in s.get("css", []):
                 css = (zdroj / "stranky" / c).read_text(encoding="utf-8")
                 if s.get("rozsah"):

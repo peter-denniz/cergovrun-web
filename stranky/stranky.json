@@ -42,5 +42,9 @@
    {"vystup": "index.html", "sablona": "pretek/pretek.html", "css": ["pretek/pretek.css"], "rozsah": "v-pretek", "js": ["pretek/pretek.js"]}
   ],
   "en": {"vystup": "en/index.html", "sablona": "pretek/pretek.html", "css": ["pretek/pretek.css"], "rozsah": "v-pretek", "js": ["pretek/pretek.js"], "data": ["preteky"]}
+ },
+ "_vlastna": {
+  "_popis": "Šablóna vlastných stránok z blokov pridaných v administrácii (data/vlastne-stranky.json: zoznam {id, web, slug, nazov, uvod, bloky}). Stránka je na svojom webe v <slug>/index.html, titul = názov + ' · Čergovrun', popis = úvodný text alebo názov, obrázok pri zdieľaní = prvý obrázok blokov. Obsah ({{nazov}}, {{uvod}}, {{bloky}}) poskladá generátor. zostav.py aj PHP generátor.",
+  "sablona": "vlastna/vlastna.html", "css": ["vlastna/vlastna.css"], "rozsah": "v-vlastna", "js": []
  }
 }

@@ -300,5 +300,70 @@ class TestNovyPretek(unittest.TestCase):
                 zostav.zostav(Path(d) / "von", zdroj=zdroj)
 
 
+VLASTNE = [
+    {"id": 7, "web": "hreben", "slug": "ubytovanie", "nazov": "Ubytovanie <pri> trati", "uvod": "Kde spať & čo jesť.", "bloky": [
+        {"nadpis": "Chata", "text": "<p>Teplá <b>voda</b> a <a href=\"https://example.com/\">mapa</a>.</p>", "obrazok": "media/chata.jpg",
+         "alt": "Chata \"pod\" hrebeňom", "odkaz_text": "", "odkaz": "/klub/", "subor": "media/subory/cennik.pdf", "subor_text": "Cenník"},
+        {"nadpis": "", "text": "", "obrazok": "", "alt": "len alt", "odkaz_text": "len text", "odkaz": "", "subor": "", "subor_text": ""},
+        {"nadpis": "Len {{nadpis}}", "text": 5},
+    ]},
+    {"id": 8, "web": "klub", "slug": "prazdna", "nazov": "", "uvod": "", "bloky": []},
+]
+
+
+class TestVlastneStranky(unittest.TestCase):
+    """Vlastné stránky z blokov (data/vlastne-stranky.json) na <web>/<slug>/."""
+
+    def zostav_s(self, d, vlastne):
+        zdroj = zdroj_s_pretekom(Path(d) / "zdroj")
+        (zdroj / "data" / "vlastne-stranky.json").write_text(json.dumps(vlastne, ensure_ascii=False), encoding="utf-8")
+        return zostav.zostav(Path(d) / "von", zdroj=zdroj)
+
+    def test_stranka_z_blokov(self):
+        with tempfile.TemporaryDirectory() as d:
+            hotove = self.zostav_s(d, VLASTNE)
+            text = (hotove["hreben"] / "ubytovanie" / "index.html").read_text(encoding="utf-8")
+            self.assertIn("<title>Ubytovanie &lt;pri&gt; trati · Čergovrun</title>", text)
+            self.assertIn('<meta name="description" content="Kde spať &amp; čo jesť.">', text)
+            self.assertIn('<meta property="og:url" content="https://behhrebenomcergova.cergovrun.sk/ubytovanie/">', text)
+            self.assertIn('<meta property="og:image" content="https://cergovrun.sk/media/chata.jpg">', text)
+            self.assertIn('<base href="../">', text)
+            self.assertIn('<h1 class="h2">Ubytovanie &lt;pri&gt; trati</h1>', text)
+            self.assertIn('<p class="vl-uvod">Kde spať &amp; čo jesť.</p>', text)
+            self.assertIn('<img src="https://cergovrun.sk/media/chata.jpg" alt="Chata &quot;pod&quot; hrebeňom"', text)
+            self.assertIn('<div class="vl-text"><p>Teplá <b>voda</b> a <a href="https://example.com/">mapa</a>.</p></div>', text)
+            self.assertIn('<a class="ghost" href="/klub/">/klub/</a> <a class="ghost" href="https://cergovrun.sk/media/subory/cennik.pdf" download>Cenník</a>', text)
+            self.assertIn("<h2>Len {{nadpis}}</h2>", text)  # text z dát sa nevykladá ako značka
+            self.assertEqual(text.count('<article class="vl-blok">'), 2)  # blok len s alt a textom odkazu sa nevypíše
+            self.assertNotIn("len alt", text)
+            self.assertTrue((hotove["hreben"] / "stranky" / "vlastna" / "vlastna.css").read_text(encoding="utf-8").startswith("#v-vlastna "))
+            self.assertFalse((hotove["hreben"] / "data" / "vlastne-stranky.json").exists())
+            prazdna = (hotove["klub"] / "prazdna" / "index.html").read_text(encoding="utf-8")
+            self.assertIn('<h1 class="h2">prazdna</h1>', prazdna)
+            self.assertNotIn("vl-bloky", prazdna)
+            self.assertNotIn("vl-uvod", prazdna)
+            self.assertFalse((hotove["umirak"] / "ubytovanie").exists())
+
+    def test_bez_suboru_alebo_prazdny_zoznam(self):
+        with tempfile.TemporaryDirectory() as d:
+            hotove = self.zostav_s(d, [])
+            self.assertFalse((hotove["klub"] / "stranky" / "vlastna").exists())
+
+    def test_neplatna_adresa_je_chyba(self):
+        for zle in ([{"web": "klub", "slug": "novinky"}], [{"web": "klub", "slug": "galeria"}], [{"web": "hreben", "slug": "en"}],
+                    [{"web": "klub", "slug": "../x"}], [{"web": "_vlastna", "slug": "ab"}], [{"web": "iny", "slug": "ab"}],
+                    [{"web": "klub", "slug": "ab"}, {"web": "klub", "slug": "ab"}]):
+            with tempfile.TemporaryDirectory() as d, self.assertRaises(ValueError, msg=zle):
+                self.zostav_s(d, zle)
+
+    def test_rovnaky_slug_na_inom_webe_a_kolizia_s_pretekom(self):
+        with tempfile.TemporaryDirectory() as d:
+            hotove = self.zostav_s(d, [{"web": "klub", "slug": "ab"}, {"web": "hreben", "slug": "ab"}])
+            self.assertTrue((hotove["klub"] / "ab" / "index.html").is_file())
+            self.assertTrue((hotove["hreben"] / "ab" / "index.html").is_file())
+        with tempfile.TemporaryDirectory() as d, self.assertRaises(FileExistsError):
+            self.zostav_s(d, [{"web": "klub", "slug": "jarny-beh"}])  # tretí pretek má tú istú adresu
+
+
 if __name__ == "__main__":
     unittest.main()

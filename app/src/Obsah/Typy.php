@@ -43,6 +43,12 @@ final class Typy
      */
     public const TEXTY = 'texty.json';
 
+    /**
+     * Vlastné stránky z blokov (úprava 8): zoznam {id, web, slug, nazov, uvod, bloky}. Export ho zapíše len vtedy, keď je
+     * zverejnená aspoň jedna vlastná stránka; generátor ho nekopíruje do webov, takže bez nich je výstup nezmenený.
+     */
+    public const VLASTNE = 'vlastne-stranky.json';
+
     /** Kľúč v adm_nastavenia pre poznámku `_popis` na začiatku trate.json. */
     public const NASTAVENIE_TRATE_POPIS = 'trate._popis';
 }

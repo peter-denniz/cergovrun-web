@@ -1,0 +1,20 @@
+/* Vlastná stránka z blokov (Stránky › Nová stránka v administrácii). Základ je stránka Galéria: jeden rám .band,
+   nadpis v .shead a mriežka; bloky majú čiaru nad sebou ako karty noviniek. Generátor CSS uzavrie pod #v-vlastna. */
+.shead h1{font-size:clamp(34px,4.4vw,58px);line-height:1}
+.vl-uvod{max-width:62ch;margin:0 0 clamp(28px,5vh,48px);font-size:17px;line-height:1.6;color:var(--ink)}
+.vl-bloky{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:clamp(28px,4vw,48px);align-items:start}
+.vl-blok{display:flex;flex-direction:column;gap:14px;min-width:0;border-top:1px solid var(--line);padding-top:16px;overflow-wrap:anywhere}
+.vl-blok h2{font-size:clamp(26px,2.6vw,34px);line-height:1.1}
+.vl-obr{margin:0}
+.vl-obr img{display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:cover;border-radius:2px;background:var(--panel)}
+.vl-text{color:var(--mute);line-height:1.6}
+.vl-text>:first-child{margin-top:0}
+.vl-text>:last-child{margin-bottom:0}
+.vl-text p{margin:0 0 .8em}
+.vl-text ul,.vl-text ol{margin:0 0 .8em;padding-left:1.3em}
+.vl-text li+li{margin-top:.3em}
+.vl-text b,.vl-text strong{color:var(--ink);font-weight:500}
+.vl-text a{color:var(--ink);text-decoration-color:var(--lime);text-underline-offset:3px}
+.vl-text a:hover{color:var(--lime)}
+.vl-akcie{display:flex;flex-wrap:wrap;gap:12px;margin:0}
+.vl-akcie a{max-width:100%}

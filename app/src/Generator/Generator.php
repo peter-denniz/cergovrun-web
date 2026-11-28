@@ -102,7 +102,8 @@ final class Generator
             'obrazok' => Py::pravda($obrazok) ? Py::escape(Sablona::absolutna($weby, (string) $obrazok)) : '',
             'base' => $base,
             'css' => $css,
-            'obsah' => Sablona::dopln($obsah, Texty::sablona($this->polia(), (string) $s['sablona'], $prepis), $weby) . $vlozene,
+            'obsah' => Sablona::dopln($obsah, Texty::sablona($this->polia(), (string) $s['sablona'], $prepis)
+                + (is_array($s['vlastna'] ?? null) ? VlastnaStranka::hodnoty($s['vlastna'], $weby) : []), $weby) . $vlozene,
             'weby' => $webyJson,
             'skripty' => $skripty,
         ];
@@ -264,6 +265,9 @@ final class Generator
             $weby[$slug] = ['adresa' => (string) self::povinne(self::povinne($weby, 'klub'), 'adresa') . $slug . '/'];
             $vsetky[] = [$slug, NovyPretek::web($stranky, $slug, $pretek, $enTexty[$slug] ?? null)];
         }
+        // vlastné stránky z blokov (úprava 8): na svojom webe v <slug>/index.html (ako zostav.py)
+        $definicie = $stranky;
+        $vlastne = VlastnaStranka::zDat($this->zdrojDat, $definicie);
         $ram = Py::citajText($this->zdroj . '/spolocne/ram.html');
         $hotove = [];
         foreach ($vsetky as [$web, $conf]) {
@@ -276,11 +280,14 @@ final class Generator
             }
             Subory::zmaz($von);
             Subory::kopiruj($this->zdroj . '/spolocne', $von . '/spolocne', ['ram.html']);
-            Subory::kopiruj($this->zdrojDat, $von . '/data', ['README.md', Typy::EN_PRETEKY, Typy::NASTAVENIA, Typy::VYZVA, Typy::TEXTY]);
+            Subory::kopiruj($this->zdrojDat, $von . '/data', ['README.md', Typy::EN_PRETEKY, Typy::NASTAVENIA, Typy::VYZVA, Typy::TEXTY, Typy::VLASTNE]);
             foreach ($conf['subory'] ?? [] as $p) {
                 Subory::kopiruj(Subory::cesta($this->zdroj, $p), Subory::cesta($von, $p));
             }
             $stranky = self::povinne($conf, 'stranky');
+            foreach (empty($conf['vnoreny']) ? ($vlastne[$web] ?? []) : [] as $v) {
+                $stranky[] = VlastnaStranka::stranka($definicie, $v);
+            }
             if (isset($conf['en']) && $this->maEn($web)) {
                 $stranky[] = ['jazyk' => 'en', 'prepinac' => 'sk'] + $conf['en']; // len PHP generátor; zostav.py kľúč `en` ignoruje
                 foreach ($stranky as $i => $s) {

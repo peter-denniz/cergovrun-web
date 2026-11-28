@@ -168,6 +168,54 @@ final class GeneratorTest extends DbTestCase
         self::assertCount(0, glob($php . '/*/data/texty.json') ?: [], 'prepisy sa na web nekopírujú');
     }
 
+    /**
+     * Vlastné stránky z blokov (data/vlastne-stranky.json, úprava 8): zostav.py a PHP generátor dajú bajtovo to isté
+     * vo všetkých režimoch (stránka na Behu hrebeňom aj na klube, prázdny a čiastočný blok, escapovanie, {{…}} v texte).
+     * @param list<string> $prepinace
+     */
+    #[DataProvider('rezimy')]
+    public function testZhodaSVlastnymiStrankami(array $prepinace): void
+    {
+        $zdroj = $this->zdrojSPretekom('jarny-beh');
+        file_put_contents("{$zdroj}/data/vlastne-stranky.json", json_encode(self::VLASTNE, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        $python = $this->python([...$prepinace, '--zdroj', $zdroj]);
+        $php = $this->novyPriecinok();
+        $this->php(new Generator($zdroj), $php, $prepinace);
+        $this->porovnaj($python, $php);
+        $najdene = [...(glob($php . '/*/ubytovanie/index.html') ?: []), ...(glob($php . '/*/*/ubytovanie/index.html') ?: [])];
+        self::assertCount(1, $najdene);
+        $html = (string) file_get_contents($najdene[0]);
+        self::assertStringContainsString('<h1 class="h2">Ubytovanie &lt;pri&gt; trati</h1>', $html);
+        self::assertStringContainsString('<h2>Len {{nadpis}}</h2>', $html);
+        self::assertSame(2, substr_count($html, '<article class="vl-blok">'));
+        self::assertCount(0, glob($php . '/*/data/vlastne-stranky.json') ?: [], 'dáta vlastných stránok sa na web nekopírujú');
+    }
+
+    public function testVlastnaStrankaNeplatnaAdresa(): void
+    {
+        foreach ([[['web' => 'klub', 'slug' => 'novinky']], [['web' => 'hreben', 'slug' => 'en']], [['web' => 'klub', 'slug' => '../x']],
+            [['web' => '_vlastna', 'slug' => 'ab']], [['web' => 'klub', 'slug' => 'ab'], ['web' => 'klub', 'slug' => 'ab']]] as $zle) {
+            $zdroj = $this->zdrojSPretekom('jarny-beh');
+            file_put_contents("{$zdroj}/data/vlastne-stranky.json", json_encode($zle));
+            try {
+                (new Generator($zdroj))->zostav($this->novyPriecinok());
+                self::fail('chýba chyba pre ' . json_encode($zle));
+            } catch (\RuntimeException $e) {
+                self::assertStringContainsString('vlastn', $e->getMessage());
+            }
+        }
+    }
+
+    private const VLASTNE = [
+        ['id' => 7, 'web' => 'hreben', 'slug' => 'ubytovanie', 'nazov' => 'Ubytovanie <pri> trati', 'uvod' => 'Kde spať & čo jesť.', 'bloky' => [
+            ['nadpis' => 'Chata', 'text' => '<p>Teplá <b>voda</b> a <a href="https://example.com/">mapa</a>.</p>', 'obrazok' => 'media/chata.jpg',
+                'alt' => 'Chata "pod" hrebeňom', 'odkaz_text' => '', 'odkaz' => '/klub/', 'subor' => 'media/subory/cennik.pdf', 'subor_text' => 'Cenník'],
+            ['nadpis' => '', 'text' => '', 'obrazok' => '', 'alt' => 'len alt', 'odkaz_text' => 'len text', 'odkaz' => '', 'subor' => '', 'subor_text' => ''],
+            ['nadpis' => 'Len {{nadpis}}', 'text' => 5, 'subor' => 'media/subory/trat.gpx'],
+        ]],
+        ['id' => 8, 'web' => 'klub', 'slug' => 'prazdna', 'nazov' => '', 'uvod' => "Riadok\nďalší 'x'", 'bloky' => []],
+    ];
+
     /** Kópia šablón a dát repa s data/texty.json (prepisy textov stránok). */
     private function zdrojSTextami(): string
     {
