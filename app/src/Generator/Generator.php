@@ -23,6 +23,8 @@ final class Generator
     private ?array $nastavenia = null;
     /** @var array<string, mixed>|null */
     private ?array $texty = null;
+    /** @var array<string, array{0:string, 1:string, 2:string, 3:string}>|null */
+    private ?array $vlastneMenu = null;
 
     public function __construct(private readonly string $zdroj, ?string $zdrojDat = null)
     {
@@ -122,9 +124,15 @@ final class Generator
         // nič nemení, takže výstup ostáva bajtovo ako zo zostav.py.
         $nastavenia = $this->nastavenia();
         $menu = Vzhlad::menuZDat($nastavenia['menu'][$web] ?? null);
+        $vlastne = $menu === null ? [] : $this->vlastneMenu();
+        if ($menu !== null) {
+            // položka na vlastnú stránku, ktorá nie je zverejnená (skrytá, zmazaná), z menu vypadne
+            $menu = array_values(array_filter($menu, static fn (array $p): bool => !Vzhlad::jeVlastna($p['stranka']) || isset($vlastne[$p['stranka']])));
+            $menu = $menu === [] ? null : $menu;
+        }
         $prepinac = (string) ($s['prepinac'] ?? '');
         if ($menu !== null || $en || $prepinac !== '') {
-            $html = Vzhlad::nav($html, $menu ?? ($en ? Vzhlad::predvoleneMenu() : null), $jazyk, $weby, $prepinac);
+            $html = Vzhlad::nav($html, $menu ?? ($en ? Vzhlad::predvoleneMenu() : null), $jazyk, $weby, $prepinac, $vlastne);
         }
         $patika = Vzhlad::patikaZDat($nastavenia['patika'] ?? null);
         if ($patika !== null) {
@@ -147,6 +155,26 @@ final class Generator
             $this->nastavenia = is_array($data) ? $data : [];
         }
         return $this->nastavenia;
+    }
+
+    /**
+     * Vlastné stránky z blokov ako cieľ položky menu: [vlastna:<id> => [web, "<slug>/", názov, názov]].
+     * @return array<string, array{0:string, 1:string, 2:string, 3:string}>
+     */
+    public function vlastneMenu(): array
+    {
+        if ($this->vlastneMenu === null) {
+            $this->vlastneMenu = [];
+            foreach (VlastnaStranka::zDat($this->zdrojDat, $this->stranky()) as $web => $zoznam) {
+                foreach ($zoznam as $v) {
+                    if (is_int($v['id'] ?? null)) {
+                        $nazov = is_string($v['nazov'] ?? null) && $v['nazov'] !== '' ? $v['nazov'] : (string) $v['slug'];
+                        $this->vlastneMenu['vlastna:' . $v['id']] = [(string) $web, $v['slug'] . '/', $nazov, $nazov];
+                    }
+                }
+            }
+        }
+        return $this->vlastneMenu;
     }
 
     /**

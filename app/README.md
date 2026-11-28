@@ -196,6 +196,20 @@ zoznam stránok troch webov a editor polí jednej stránky (koncept → Náhľad
 - Mimo Stránok ostáva: nadpis a text výzvy (Výzvy), menu a pätička (Vzhľad webu), texty preteku vrátane EN (Preteky), články, fotky, výbehy (`vybehy.json`),
   texty natvrdo v skriptoch stránok (`pretek.js` slovník SK/EN, `uvod.js`, `klub.js`, `galeria.js`). Dokument `<title>` stránky preteku a Noviniek po načítaní prepíše skript.
 
+### Vlastné stránky z blokov (úprava 8)
+Potrebné: `app\migruj.php` (migrácia `0011`, typ `vlastna` v `adm_obsah`). V **Stránky › + Nová stránka** (admin) sa zvolí web
+(klub, Beh hrebeňom, Umirak), nadpis a adresa (slug z nadpisu; validácia a vyhradené adresy ako pri novom preteku + výstupy webu,
+preteky klubu a ostatné vlastné stránky webu). Stránka vznikne ako koncept, po zverejnení je na `<web>/<adresa>/`.
+- **Editor**: nadpis, úvodný text a bloky (nadpis, text s panelom Odsek/B/I/Odkaz/Zoznam, obrázok z knižnice + alt, odkaz s textom,
+  súbor z knižnice); poradie ↑ ↓, + Pridať blok, Odstrániť blok (bez JS, formulár sa len prekreslí). Text čistí `CistenieHtml`
+  (p, ul, ol, li, b, strong, i, em, a http/https/mailto, br), odkaz bloku ako vlastný odkaz v menu (nie `javascript:`).
+- **Roly**: vytvoriť, prvé zverejnenie, Skryť z webu, Zmeniť adresu = admin; obsah, náhľad, zverejnenie zmien = aj redaktor; Zmazať = hlavný admin.
+- **Dáta**: Export zapíše `data/vlastne-stranky.json` (zoznam `{id, web, slug, nazov, uvod, bloky}`, len zverejnené; na web sa nekopíruje).
+  `zostav.py` (`vlastne_stranky`, `hodnoty_vlastnej`) aj `Generator\VlastnaStranka` z neho poskladajú `<slug>/index.html` zo šablóny
+  `_vlastna` v `stranky.json` (`stranky/vlastna/`), bajtovo rovnako (`GeneratorTest::testZhodaSVlastnymiStrankami`).
+- **Menu**: vo Vzhľade webu položka druhu Stránka „Vlastná: …“ (kľúč `vlastna:<id>`, len zverejnené stránky); po zmene adresy vedie
+  na novú, skrytá alebo zmazaná stránka z menu pri ďalšom zverejnení vypadne.
+
 ### História zmien, Vrátiť a zálohy (krok 9)
 Potrebné: `app\migruj.php` (migrácia `0008`, tabuľka `adm_historia`) a v `config/config.php` `'zaloha_priecinok' => __DIR__ . '/../dist/zalohy'`
 (mimo repa alebo v `dist/`, mimo `zverejnenie_ciel`, `nahlad_ciel`, `media_ulozisko`; inak administrácia aj skript odmietnu).

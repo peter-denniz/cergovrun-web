@@ -39,7 +39,7 @@ final class Historia
     ];
 
     /** Typy obsahu, ktoré sa upravujú v administrácii (a teda majú históriu). */
-    public const TYPY = ['novinka' => 'Článok', 'pretek' => 'Pretek', 'album' => 'Galéria', 'stranka' => 'Stránka'];
+    public const TYPY = ['novinka' => 'Článok', 'pretek' => 'Pretek', 'album' => 'Galéria', 'stranka' => 'Stránka', 'vlastna' => 'Vlastná stránka'];
 
     /** @param Closure(): DateTimeImmutable $teraz */
     public function __construct(private readonly PDO $db, private readonly Closure $teraz)

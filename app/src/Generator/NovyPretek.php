@@ -140,6 +140,22 @@ final class NovyPretek
     }
 
     /**
+     * weby.json a (ak je) weby.netlify.json pod kľúčmi netlify-<web>: adresy ukážky na Netlify (preteky v podpriečinkoch
+     * tej istej domény) sú pre nový pretek aj vlastnú stránku tiež obsadené.
+     * @return array<string, mixed>
+     */
+    public static function webyAjNetlify(Generator $generator, string $zdroj): array
+    {
+        $weby = $generator->weby();
+        if (is_file($zdroj . '/weby.netlify.json')) {
+            foreach ($generator->weby($zdroj . '/weby.netlify.json') as $k => $w) {
+                $weby['netlify-' . $k] = $w;
+            }
+        }
+        return $weby;
+    }
+
+    /**
      * Chyba slugu nového preteku alebo null. $existujuce = slugy pretekov v DB (aj koncepty).
      * @param array<string, mixed> $stranky
      * @param array<string, mixed> $weby

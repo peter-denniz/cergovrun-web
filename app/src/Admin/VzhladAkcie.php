@@ -8,6 +8,7 @@ use Cergovrun\Generator\NovyPretek;
 use Cergovrun\Generator\Vzhlad;
 use Cergovrun\Obsah\Nastavenia;
 use Cergovrun\Obsah\Preteky;
+use Cergovrun\Obsah\VlastneStranky;
 use Cergovrun\Obsah\Zverejnenie;
 use Closure;
 use DomainException;
@@ -39,7 +40,14 @@ final class VzhladAkcie
         private readonly Relacia $relacia,
         private readonly string $cesta,
         private readonly ?Preteky $preteky = null,
+        private readonly ?VlastneStranky $vlastne = null,
     ) {
+    }
+
+    /** Zverejnené vlastné stránky pre položku menu typu Stránka: [vlastna:<id> => názov]. @return array<string, string> */
+    private function vlastneMenu(): array
+    {
+        return $this->vlastne?->preMenu() ?? [];
     }
 
     /** @param array<string, mixed> $ja */
@@ -99,7 +107,8 @@ final class VzhladAkcie
             $riadky ?? $ulozene ?? Vzhlad::predvoleneMenu(), $ulozene !== null, $chybyMenu, $info,
             $patika ?? $ulozenaPatika ?? SablonaVzhladu::predvolenaPatika(), $ulozenaPatika !== null, $chybyPatika,
             $this->nastavenia->historia(Nastavenia::KLUC_MENU . $web), $this->nastavenia->historia(Nastavenia::KLUC_PATIKA),
-            $this->modelSekcii($web, $sekcieRiadky, $chybySekcie, $infoSekcie)
+            $this->modelSekcii($web, $sekcieRiadky, $chybySekcie, $infoSekcie),
+            $this->vlastneMenu()
         );
         return new Odpoved($status, Sablony::stranka('Vzhľad webu', $obsah, $this->cesta, $this->relacia->csrfToken(), $ja, 'vzhlad'));
     }
@@ -132,7 +141,7 @@ final class VzhladAkcie
             }
             return $this->zobraz($ja, $web, $riadky);
         }
-        [$polozky, $chyby] = Nastavenia::overMenu($p->post['polozka'] ?? []);
+        [$polozky, $chyby] = Nastavenia::overMenu($p->post['polozka'] ?? [], $this->vlastneMenu());
         if ($chyby !== []) {
             return $this->zobraz($ja, $web, $riadky, $chyby, '', null, [], 422);
         }

@@ -115,6 +115,7 @@ final class SablonyHistoria
             'pretek' => '?a=pretek&id=' . $id,
             'album' => '?a=galeria',
             'stranka' => '?a=stranka&id=' . $id,
+            'vlastna' => '?a=vlastna&id=' . $id,
             default => '?a=historia&polozka=' . $id,
         };
     }

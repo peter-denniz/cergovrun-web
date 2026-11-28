@@ -71,6 +71,18 @@ final class Export
             $this->zapis($textyCesta, json_encode($texty, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
                 | JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR) . "\n");
         }
+        // Vlastné stránky z blokov (úprava 8): súbor len keď je aspoň jedna zverejnená (alebo v náhľade); nie je v $vysledok,
+        // lebo null tam znamená „chýba obsah“
+        $vlastne = VlastneStranky::export($this->db, $navyse);
+        $vlastneCesta = rtrim($priecinok, '\\/') . DIRECTORY_SEPARATOR . Typy::VLASTNE;
+        if ($vlastne === []) {
+            if (is_file($vlastneCesta)) {
+                unlink($vlastneCesta);
+            }
+        } else {
+            $this->zapis($vlastneCesta, json_encode($vlastne, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+                | JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR) . "\n");
+        }
         // Menu a pätička z Vzhľadu webu (krok 11): súbor len keď je niečo nastavené
         $nastavenia = Nastavenia::pre($this->db);
         $nastCesta = rtrim($priecinok, '\\/') . DIRECTORY_SEPARATOR . Typy::NASTAVENIA;

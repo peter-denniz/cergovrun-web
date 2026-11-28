@@ -142,7 +142,8 @@ final class Nastavenia
      * @param mixed $riadky POST pole `polozka` = list [stranka, sk, en]
      * @return array{0: list<array{stranka:string, sk:string, en:string}>, 1: list<string>}
      */
-    public static function overMenu(mixed $riadky): array
+    /** @param array<string, string> $vlastne zverejnené vlastné stránky, ktoré smú byť položkou typu Stránka [vlastna:<id> => názov] */
+    public static function overMenu(mixed $riadky, array $vlastne = []): array
     {
         $polozky = [];
         $chyby = [];
@@ -165,8 +166,9 @@ final class Nastavenia
             }
             $sk = self::text($r['sk'] ?? '', Vzhlad::MAX_NAZOV, "Položka {$n}: názov", $chyby);
             $en = self::text($r['en'] ?? '', Vzhlad::MAX_NAZOV, "Položka {$n}: anglický názov", $chyby);
+            $jeVlastna = $typ === 'stranka' && isset($vlastne[$stranka]);
             if ($typ !== 'odkaz') {
-                if (!isset(Vzhlad::STRANKY[$stranka])) {
+                if (!isset(Vzhlad::STRANKY[$stranka]) && !$jeVlastna) {
                     $chyby[] = "Položka {$n}: " . ($stranka === '' ? 'vyberte stránku.' : 'neznáma stránka.');
                     continue;
                 }
@@ -175,7 +177,7 @@ final class Nastavenia
             }
             if ($typ === 'stranka') {
                 if (isset($videne[$stranka])) {
-                    $chyby[] = "Položka {$n}: stránka „" . Vzhlad::STRANKY[$stranka][2] . '“ je v menu už raz.';
+                    $chyby[] = "Položka {$n}: stránka „" . ($jeVlastna ? $vlastne[$stranka] : Vzhlad::STRANKY[$stranka][2]) . '“ je v menu už raz.';
                 }
                 $videne[$stranka] = true;
             } elseif ($typ === 'kotva' && !Vzhlad::jeKotva($kotva)) {

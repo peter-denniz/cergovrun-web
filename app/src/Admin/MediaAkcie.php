@@ -87,6 +87,16 @@ final class MediaAkcie
      * GPX súbory knižnice pre pole GPX preteku: [cesta na webe klubu (media/subory/…) => názov].
      * @return array<string, string>
      */
+    public function suborySPopisom(): array
+    {
+        $von = [];
+        foreach ($this->kniznica->zoznam('subor') as $m) {
+            $von[Kniznica::webCesta($m)] = $m['popis'] !== '' ? $m['popis'] : $m['povodne_meno'];
+        }
+        return $von;
+    }
+
+    /** @return array<string, string> [cesta v knižnici => popis] GPX súbory knižnice */
     public function gpxSubory(): array
     {
         $von = [];

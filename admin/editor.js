@@ -16,7 +16,10 @@
   document.querySelectorAll(".nastroje[data-pre]").forEach(function (panel) {
     var pole = document.getElementById(panel.getAttribute("data-pre"));
     if (!pole) { return; }
+    // blok vlastnej stránky má nadpis v samostatnom poli (data-bez-nadpisu), server h2 v jeho texte aj tak nepustí
+    var bezNadpisu = panel.hasAttribute("data-bez-nadpisu");
     NASTROJE.forEach(function (n) {
+      if (bezNadpisu && n[1] === "<h2>") { return; }
       var b = document.createElement("button");
       b.type = "button";
       b.textContent = n[0];

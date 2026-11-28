@@ -25,7 +25,11 @@ final class CistenieHtml
 
     private const PRAZDNE = ['br'];
 
-    public static function cisti(string $html): string
+    /** Značky textu bloku vlastnej stránky (úprava 8): odseky, tučné, kurzíva, odkaz, zoznam; bez nadpisov. */
+    public const ZNACKY_BLOKU = ['p', 'ul', 'ol', 'li', 'b', 'strong', 'i', 'em', 'a', 'br'];
+
+    /** @param list<string> $znacky povolené značky (predvolene značky článku) */
+    public static function cisti(string $html, array $znacky = self::ZNACKY): string
     {
         if (trim($html) === '') {
             return '';
@@ -41,19 +45,21 @@ final class CistenieHtml
         if ($koren === null) {
             return '';
         }
-        return self::deti($koren);
+        return self::deti($koren, $znacky);
     }
 
-    private static function deti(DOMNode $uzol): string
+    /** @param list<string> $znacky */
+    private static function deti(DOMNode $uzol, array $znacky): string
     {
         $von = '';
         foreach ($uzol->childNodes as $dieta) {
-            $von .= self::uzol($dieta);
+            $von .= self::uzol($dieta, $znacky);
         }
         return $von;
     }
 
-    private static function uzol(DOMNode $uzol): string
+    /** @param list<string> $znacky */
+    private static function uzol(DOMNode $uzol, array $znacky): string
     {
         if ($uzol instanceof DOMText) {
             return htmlspecialchars($uzol->data, ENT_NOQUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8');
@@ -65,24 +71,24 @@ final class CistenieHtml
         if (in_array($znacka, self::ZAHODIT, true)) {
             return '';
         }
-        if ($znacka === 'div') {
+        if ($znacka === 'div' && in_array('p', $znacky, true)) {
             $znacka = 'p';
         }
-        if (!in_array($znacka, self::ZNACKY, true)) {
-            return self::deti($uzol);
+        if (!in_array($znacka, $znacky, true)) {
+            return self::deti($uzol, $znacky);
         }
         $atributy = '';
         if ($znacka === 'a') {
             $href = self::odkaz($uzol->getAttribute('href'));
             if ($href === null) {
-                return self::deti($uzol);
+                return self::deti($uzol, $znacky);
             }
             $atributy = ' href="' . htmlspecialchars($href, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8') . '"';
         }
         if (in_array($znacka, self::PRAZDNE, true)) {
             return '<' . $znacka . '>';
         }
-        return '<' . $znacka . $atributy . '>' . self::deti($uzol) . '</' . $znacka . '>';
+        return '<' . $znacka . $atributy . '>' . self::deti($uzol, $znacky) . '</' . $znacka . '>';
     }
 
     /** Povolený odkaz (http, https, mailto) alebo null. */

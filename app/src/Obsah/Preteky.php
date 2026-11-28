@@ -201,6 +201,13 @@ final class Preteky
         return array_map('strval', $this->db->query("SELECT kluc FROM adm_obsah WHERE typ = 'pretek' ORDER BY poradie, id")->fetchAll(PDO::FETCH_COLUMN));
     }
 
+    /** @return list<string> adresy vlastných stránok webu klubu (aj konceptov): nový pretek je tiež v <klub>/<slug>/ */
+    public function slugyVlastnychKlubu(): array
+    {
+        return array_map(static fn (string $k): string => substr($k, 5),
+            array_map('strval', $this->db->query("SELECT kluc FROM adm_obsah WHERE typ = 'vlastna' AND web = 'klub'")->fetchAll(PDO::FETCH_COLUMN)));
+    }
+
     /** @return list<string> kľúče trás (trate.json) v DB */
     public function trasy(): array
     {

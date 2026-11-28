@@ -25,7 +25,7 @@ final class StrankyAkcie
         'stranka' => [['GET'], 'texty_stranok'],
         'stranka_uloz' => [['POST'], 'texty_stranok'],
         'stranka_zahodit' => [['POST'], 'texty_stranok'],
-    ];
+    ] + VlastneAkcie::AKCIE;
 
     public function __construct(
         private readonly Stranky $stranky,
@@ -35,6 +35,7 @@ final class StrankyAkcie
         private readonly string $cesta,
         private readonly string $adresaNahladu,
         private readonly ?NovinkyAkcie $novinky = null,
+        private readonly ?VlastneAkcie $vlastne = null,
     ) {
     }
 
@@ -46,6 +47,7 @@ final class StrankyAkcie
             'stranka' => $this->editor($p, $ja),
             'stranka_uloz' => $this->uloz($p, $ja),
             'stranka_zahodit' => $this->zahodit($p, $ja),
+            default => $this->vlastne?->spracuj($akcia, $p, $ja) ?? $this->neexistuje($ja),
         };
     }
 
@@ -65,7 +67,8 @@ final class StrankyAkcie
     /** @param array<string, mixed> $ja */
     private function zoznam(array $ja): Odpoved
     {
-        $obsah = Sablony::flash($this->relacia->vezmiSpravu()) . SablonaStranok::zoznam($this->cesta, $this->definicie(), $this->stranky->riadky());
+        $obsah = Sablony::flash($this->relacia->vezmiSpravu()) . SablonaStranok::zoznam($this->cesta, $this->definicie(), $this->stranky->riadky())
+            . ($this->vlastne?->zoznam($ja) ?? '');
         return $this->stranka('Stránky', $obsah, $ja);
     }
 

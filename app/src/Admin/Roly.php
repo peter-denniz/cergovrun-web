@@ -24,6 +24,7 @@ final class Roly
         'texty_stranok' => 'redaktor',
         'nova_stranka' => 'admin',
         'bloky' => 'admin',
+        'stranky_zmazat' => 'hlavny_admin',
         'preteky' => 'admin',
         'preteky_zmazat' => 'hlavny_admin',
         'vyzvy_rebricek' => 'admin',

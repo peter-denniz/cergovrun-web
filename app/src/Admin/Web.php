@@ -13,6 +13,7 @@ use Cergovrun\Obsah\Nastavenia;
 use Cergovrun\Obsah\Novinky;
 use Cergovrun\Obsah\Preteky;
 use Cergovrun\Obsah\Stranky;
+use Cergovrun\Obsah\VlastneStranky;
 use Cergovrun\Obsah\VyzvaSprava;
 use Cergovrun\Obsah\Zverejnenie;
 use Cergovrun\Prostredie;
@@ -71,9 +72,11 @@ final class Web
             $preteky = new PretekyAkcie($pretekyDb, $zverejnenie, $zdroj, $relacia, $cesta, $adresaNahladu, $media);
             $historia = new HistoriaAkcie(new Historia($db, $teraz), $zverejnenie, $relacia, $cesta, self::zalohy($konfig, $db, $zdroj, $teraz),
                 (int) ($konfig['zaloha_dni'] ?? 30));
-            $vzhlad = new VzhladAkcie(new Nastavenia($db, $teraz), $zverejnenie, $zdroj, $relacia, $cesta, $pretekyDb);
+            $vlastneDb = new VlastneStranky($db, $teraz);
+            $vzhlad = new VzhladAkcie(new Nastavenia($db, $teraz), $zverejnenie, $zdroj, $relacia, $cesta, $pretekyDb, $vlastneDb);
             $vyzvy = new VyzvyAkcie(new VyzvaSprava($db, $teraz), $zverejnenie, $relacia, $cesta, $teraz);
-            $stranky = new StrankyAkcie(new Stranky($db, $teraz), $zverejnenie, $zdroj, $relacia, $cesta, $adresaNahladu, $novinky);
+            $stranky = new StrankyAkcie(new Stranky($db, $teraz), $zverejnenie, $zdroj, $relacia, $cesta, $adresaNahladu, $novinky,
+                new VlastneAkcie($vlastneDb, $zverejnenie, $zdroj, $relacia, $cesta, $adresaNahladu, $novinky, $media, $pretekyDb));
             $app = new Aplikacia(
                 $pouzivatelia,
                 new Prihlasenie($pouzivatelia, new Blokovanie($db, $teraz), $kluc, $teraz),

@@ -68,6 +68,8 @@ final class Vzhlad
         $p = null;
         if ($typ === 'stranka' && isset(self::STRANKY[$stranka])) {
             $p = ['stranka' => $stranka, 'sk' => $sk !== '' ? $sk : self::STRANKY[$stranka][2], 'en' => $en];
+        } elseif ($typ === 'stranka' && self::jeVlastna($stranka) && $sk !== '') {
+            $p = ['stranka' => $stranka, 'sk' => $sk, 'en' => $en]; // vlastná stránka (úprava 8): názov je vždy uložený
         } elseif ($typ === 'kotva' && isset(self::STRANKY[$stranka]) && self::jeKotva($kotva)) {
             $p = ['typ' => 'kotva', 'stranka' => $stranka, 'kotva' => $kotva, 'sk' => $sk !== '' ? $sk : self::STRANKY[$stranka][2], 'en' => $en];
         } elseif ($typ === 'odkaz' && $sk !== '' && self::jeAdresaMenu($url)) {
@@ -78,6 +80,12 @@ final class Vzhlad
             $p['zvyraznit'] = true;
         }
         return $p;
+    }
+
+    /** Kľúč položky menu pre vlastnú stránku z blokov: `vlastna:<id riadka>` (adresa stránky sa môže zmeniť). */
+    public static function jeVlastna(string $stranka): bool
+    {
+        return preg_match('~^vlastna:[1-9][0-9]{0,9}$~D', $stranka) === 1;
     }
 
     /** Spoločný kľúč položky (na spárovanie anglických názvov medzi webmi). @param array<string, string> $p */
@@ -91,12 +99,12 @@ final class Vzhlad
      * @param array<string, string> $p
      * @param array<string, array<string, mixed>> $weby
      */
-    public static function adresa(array $p, array $weby): string
+    public static function adresa(array $p, array $weby, array $vlastne = []): string
     {
         if (($p['typ'] ?? 'stranka') === 'odkaz') {
             return $p['url'];
         }
-        [$web, $cesta] = self::STRANKY[$p['stranka']];
+        [$web, $cesta] = (self::STRANKY + $vlastne)[$p['stranka']] ?? ['klub', ''];
         $zaklad = (string) ($weby[$web]['adresa'] ?? '/');
         if (($p['typ'] ?? 'stranka') === 'kotva') {
             return $zaklad . explode('#', $cesta)[0] . '#' . $p['kotva'];
@@ -438,21 +446,22 @@ final class Vzhlad
      * @param array<string, array<string, mixed>> $weby
      * @param string $prepinac 'en' = odkaz na anglickú verziu, 'sk' = odkaz na slovenskú, '' = bez prepínača
      */
-    public static function nav(string $html, ?array $polozky, string $jazyk, array $weby, string $prepinac): string
+    public static function nav(string $html, ?array $polozky, string $jazyk, array $weby, string $prepinac, array $vlastne = []): string
     {
         $en = $jazyk === 'en';
+        $mapa = self::STRANKY + $vlastne;
         $vysledok = preg_replace_callback('~<nav aria-label="[^"]*" id="menu">(.*?)</nav>~s',
-            static function (array $m) use ($polozky, $en, $weby, $prepinac): string {
+            static function (array $m) use ($polozky, $en, $weby, $prepinac, $mapa, $vlastne): string {
                 $vnutro = $m[1];
                 if ($polozky !== null) {
                     $a = '';
                     foreach ($polozky as $p) {
                         $jeStranka = ($p['typ'] ?? 'stranka') === 'stranka';
-                        $sk = $jeStranka ? self::STRANKY[$p['stranka']][2] : $p['sk'];
+                        $sk = $jeStranka ? $mapa[$p['stranka']][2] : $p['sk'];
                         // anglický základ má len stránka webu; odkaz a kotva bez EN názvu použijú slovenský
-                        $anglicky = $jeStranka ? self::STRANKY[$p['stranka']][3] : $p['sk'];
+                        $anglicky = $jeStranka ? $mapa[$p['stranka']][3] : $p['sk'];
                         $nazov = $en ? ($p['en'] !== '' ? $p['en'] : $anglicky) : ($p['sk'] !== '' ? $p['sk'] : $sk);
-                        $a .= '<a ' . (($p['zvyraznit'] ?? false) === true ? 'class="zvyraznene" ' : '') . 'href="' . Py::escape(self::adresa($p, $weby)) . '">' . Py::escape($nazov) . '</a>';
+                        $a .= '<a ' . (($p['zvyraznit'] ?? false) === true ? 'class="zvyraznene" ' : '') . 'href="' . Py::escape(self::adresa($p, $weby, $vlastne)) . '">' . Py::escape($nazov) . '</a>';
                     }
                     $vnutro = "\n   " . $a . "\n  ";
                 }

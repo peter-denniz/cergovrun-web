@@ -21,7 +21,7 @@ final class SablonaVzhladu
      *   sekcie hlavnej stránky webu (null = web nemá sekcie, ktoré sa dajú meniť)
      */
     public static function stranka(string $cesta, string $csrf, array $weby, string $web, array $riadky, bool $menuNastavene, array $chybyMenu,
-        string $infoMenu, array $patika, bool $patikaNastavena, array $chybyPatika, array $historiaMenu, array $historiaPatika, ?array $sekcie = null): string
+        string $infoMenu, array $patika, bool $patikaNastavena, array $chybyPatika, array $historiaMenu, array $historiaPatika, ?array $sekcie = null, array $vlastne = []): string
     {
         $e = Sablony::e(...);
         $vyber = '<nav class="listy" aria-label="Web">';
@@ -39,7 +39,7 @@ final class SablonaVzhladu
             . ' Šípky ↑ ↓ menia poradie len vo formulári, na web ide až po uložení.'
             . ' Anglický názov sa použije len na anglickej stránke Behu hrebeňom (odkaz EN vpravo v jeho menu); ak je prázdny, vezme sa základný anglický názov.</p>'
             . self::chyby($chybyMenu) . Sablony::sprava($infoMenu)
-            . self::menu($cesta, $csrf, $web, $riadky)
+            . self::menu($cesta, $csrf, $web, $riadky, $vlastne)
             . self::historia($cesta, $csrf, $web, 'Zmeny menu', $historiaMenu)
             . ($sekcie === null ? '' : self::sekcie($cesta, $csrf, $web, $weby[$web] ?? $web, $sekcie))
             . '<h2>Pätička (spoločná pre všetky weby)</h2>'
@@ -60,7 +60,8 @@ final class SablonaVzhladu
     }
 
     /** @param list<array{stranka:string, sk:string, en:string}> $riadky */
-    private static function menu(string $cesta, string $csrf, string $web, array $riadky): string
+    /** @param array<string, string> $vlastne zverejnené vlastné stránky [vlastna:<id> => názov] */
+    private static function menu(string $cesta, string $csrf, string $web, array $riadky, array $vlastne = []): string
     {
         $e = Sablony::e(...);
         $h = '<form class="editor" method="post" action="' . $e($cesta) . '?a=vzhlad_menu">' . Sablony::csrf($csrf)
@@ -71,6 +72,9 @@ final class SablonaVzhladu
             $moznosti = '<option value="">– vyberte stránku –</option>';
             foreach (Vzhlad::STRANKY as $kluc => [, , $sk]) {
                 $moznosti .= '<option value="' . $e($kluc) . '"' . ($kluc === $r['stranka'] ? ' selected' : '') . '>' . $e($sk) . '</option>';
+            }
+            foreach ($vlastne as $kluc => $nazov) {
+                $moznosti .= '<option value="' . $e($kluc) . '"' . ($kluc === $r['stranka'] ? ' selected' : '') . '>Vlastná: ' . $e($nazov) . '</option>';
             }
             $typ = $r['typ'] ?? 'stranka';
             $druhy = '';
