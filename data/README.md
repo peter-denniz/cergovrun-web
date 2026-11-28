@@ -33,7 +33,7 @@ Zoznam pretekov (pole objektov).
 | organizatori[] | {nazov, rola} | Organizátori a partneri |
 
 ## trate.json
-Body trás: `{"<trasa>": [[km, šírka, dĺžka, výška m], …]}`. Generujú sa z GPX na ZASRUN, ručne sa needitujú.
+Body trás: `{"<trasa>": [[km, šírka, dĺžka, výška m], …]}`. Generujú sa nástrojom `nastroje/gpx_na_trate.py` z vyčistených GPX v `gpx/<kľúč>.gpx` (`python nastroje/gpx_na_trate.py <kľúč> gpx/<kľúč>.gpx`), ručne sa needitujú. Nový GPX zo ZASRUN najprv vyčisti: `python nastroje/gpx_na_trate.py <kľúč> <stiahnuty.gpx> --vycisti gpx/<kľúč>.gpx --nazov "Názov"` (odstráni čas, tep a metadáta).
 
 ## novinky.json
 Články (pole objektov).
