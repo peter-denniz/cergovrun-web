@@ -6,3 +6,15 @@
  .gal.gal-vsetky{grid-template-columns:1fr 1fr;grid-template-rows:none;grid-auto-rows:160px}
  .gal.gal-vsetky figure:first-child{grid-column:auto}
 }
+
+/* Filter podľa roka a zoradenie (vytvára galeria.js, dátum fotky je v data-datum) */
+.gal-filter{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:flex-end;justify-content:space-between;margin:0 0 14px}
+.gal-filter[hidden]{display:none}
+.gal-roky{display:flex;flex-wrap:wrap;gap:8px}
+.gal-roky button,.gal-zorad select{font:500 12px var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--ink);background:var(--panel);border:1px solid var(--rule);border-radius:999px;padding:0 16px;min-height:44px;cursor:pointer}
+.gal-zorad select{border-radius:2px;padding:0 12px;max-width:100%}
+.gal-roky button:hover,.gal-zorad select:hover{border-color:var(--ink)}
+.gal-roky button[aria-pressed="true"]{background:var(--lime);border-color:var(--lime);color:#1f2820}
+.gal-zorad{display:grid;gap:6px}
+.gal-pocet{margin:0 0 14px;min-height:1.4em}
+@media(max-width:640px){.gal-filter{display:grid;gap:14px}.gal-zorad select{width:100%}}

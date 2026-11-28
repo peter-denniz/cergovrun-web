@@ -52,7 +52,10 @@ Body trás: `{"<trasa>": [[km, šírka, dĺžka, výška m], …]}`. Generujú s
 | Pole | Typ | Popis |
 |---|---|---|
 | nazov | text | Nadpis galérie na úvode |
-| fotky[] | {subor, popis, titulok, vyrez} | Fotka, alternatívny text, popisok, výrez (`object-position`, napr. "50% 35%") |
+| datum | text, voliteľné | Dátum albumu `RRRR-MM-DD`; použije sa pri fotkách bez známeho dátumu fotenia |
+| fotky[] | {subor, popis, titulok, vyrez, datum?, datum_zdroj?} | Fotka, alternatívny text, popisok, výrez (`object-position`, napr. "50% 35%"), voliteľne dátum fotky |
+| fotky[].datum | text, voliteľné | `RRRR-MM-DD` alebo `RRRR-MM-DD HH:MM:SS`. Podľa neho stránka `galeria/` filtruje podľa roka a zoraďuje (najnovšie/najstaršie); poradie v `fotky[]` ostáva predvolené a pre úvod. Chýba = fotka je bez dátumu (len pod „Všetky“, v zoradení na konci); `galeria.js` vtedy skúsi `datum` albumu |
+| fotky[].datum_zdroj | text, voliteľné | Odkiaľ je dátum: `rucne`, `fotenie` (EXIF), `album`, `nahratie` (dátum nahratia). Len informácia pre administráciu |
 
 ## klub.json
 | Pole | Typ | Popis |

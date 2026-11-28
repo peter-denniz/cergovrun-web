@@ -5,6 +5,7 @@ namespace Cergovrun\Media;
 
 use Cergovrun\Generator\Subory;
 use Cergovrun\Obsah\Clanok;
+use Cergovrun\Obsah\GaleriaDatum;
 use Closure;
 use DateTimeImmutable;
 use DomainException;
@@ -118,6 +119,27 @@ final class Kniznica
             throw new DomainException('Názov súboru je povinný.');
         }
         $this->db->prepare('UPDATE adm_media SET popis = ? WHERE id = ?')->execute([$popis, $id]);
+    }
+
+    /**
+     * Ručná úprava dňa odfotenia fotky („24. 10. 2026“ alebo „2026-10-24“). Prázdny text dátum zmaže (fotka potom
+     * ide podľa dátumu nahratia). Ak je deň rovnaký ako doterajší, nič sa nemení (ostane aj čas z fotoaparátu);
+     * nový deň sa uloží s časom 00:00:00. Zlý dátum = DomainException.
+     */
+    public function upravDatum(int $id, string $text): void
+    {
+        $m = $this->najdi($id);
+        if ($m === null || $m['druh'] !== 'fotka') {
+            throw new DomainException('Položka neexistuje.');
+        }
+        [$den, $chyba] = GaleriaDatum::overDen($text, ($this->teraz)());
+        if ($chyba !== null) {
+            throw new DomainException($chyba);
+        }
+        if ($den !== null && $m['datum_fotenia'] !== null && substr($m['datum_fotenia'], 0, 10) === $den) {
+            return;
+        }
+        $this->db->prepare('UPDATE adm_media SET datum_fotenia = ? WHERE id = ?')->execute([$den === null ? null : $den . ' 00:00:00', $id]);
     }
 
     /** Zmaže položku aj súbory. Použitú v obsahu (aj v koncepte) odmietne. */

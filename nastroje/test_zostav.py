@@ -74,6 +74,34 @@ class TestZostav(unittest.TestCase):
             if line and not line.startswith("@") and line != "}":
                 self.assertTrue(line.startswith("#v-pretek "))
 
+    def test_galeria_ma_filter_roka_a_zoradenie(self):
+        # stránka galeria/: ovládanie je v HTML (prístupne pomenované), JS ho zapína; fotky vykresľuje galeria.js z dát
+        html = self.html("klub", "galeria/index.html")
+        self.assertIn('id="gFilter" hidden', html)  # bez JS ostáva skryté
+        self.assertIn('role="group" aria-label="Filter podľa roka"', html)
+        self.assertIn('<label for="gZoradit"', html)
+        self.assertRegex(html, r'id="gPocet" role="status" aria-live="polite"')
+        self.assertIn("klub/galeria.js", html)
+        js = (self.weby["klub"] / "stranky" / "klub" / "galeria.js").read_text(encoding="utf-8")
+        for text in ("data-datum", "aria-pressed", "najnovsie", "najstarsie", "jeDatum"):
+            self.assertIn(text, js)
+        # úvod vždy ukazuje prvých 5 fotiek v poradí klubu, to zoradenie na galeria/ nemení
+        self.assertIn("G.fotky.slice(0,5)", (self.weby["klub"] / "stranky" / "klub" / "uvod.js").read_text(encoding="utf-8"))
+
+    def test_data_galerie_s_datumom_su_spatne_kompatibilne(self):
+        # dátum fotky je voliteľný: chýba = správanie ako doteraz, ak je, má tvar RRRR-MM-DD[ HH:MM:SS]
+        galeria = json.loads((zostav.KOREN / "data" / "galeria.json").read_text(encoding="utf-8"))
+        tvar = re.compile(r"^\d{4}-\d{2}-\d{2}( \d{2}:\d{2}:\d{2})?$")
+        for f in galeria["fotky"]:
+            self.assertTrue({"subor", "popis", "titulok", "vyrez"} <= set(f))
+            if "datum" in f:
+                self.assertRegex(f["datum"], tvar)
+        if "datum" in galeria:
+            self.assertRegex(galeria["datum"], tvar)
+        # build prenesie galeria.json nezmenený
+        zostavene = json.loads((self.weby["klub"] / "data" / "galeria.json").read_text(encoding="utf-8"))
+        self.assertEqual(zostavene, galeria)
+
     def test_popis_a_nahlad_pri_zdielani(self):
         klub = self.adresy["klub"]["adresa"]
         for web in self.weby:

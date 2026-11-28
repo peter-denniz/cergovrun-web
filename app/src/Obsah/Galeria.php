@@ -14,6 +14,8 @@ use PDO;
  *
  * Fotka albumu: {subor, popis, titulok, vyrez}. subor = cesta zo zoznamu povolených (galeria/… z repa alebo
  * media/… z knižnice), vyrez = object-position „X% Y%“ alebo prázdny. uvod.js tieto polia escapuje.
+ * Voliteľné: datum („RRRR-MM-DD“ alebo s časom) a datum_zdroj (pozri GaleriaDatum), v albume datum = dátum albumu.
+ * Pole sa zapíše len keď je dátum známy, takže staré dáta ostávajú bajtovo rovnaké.
  */
 final class Galeria
 {
@@ -42,6 +44,11 @@ final class Galeria
             'ma_koncept' => $r['koncept'] !== null, 'data' => is_array($d) ? $d : []];
     }
 
+    public function dnes(): DateTimeImmutable
+    {
+        return ($this->teraz)();
+    }
+
     public function pracovnaVerzia(): ?string
     {
         $q = $this->db->prepare("SELECT COALESCE(koncept, data) FROM adm_obsah WHERE typ = 'album' AND kluc = ?");
@@ -51,19 +58,32 @@ final class Galeria
     }
 
     /**
-     * Overí fotky z formulára. $fotky = list polí {subor, popis, titulok, vyrez}.
+     * Overí fotky z formulára. $fotky = list polí {subor, popis, titulok, vyrez, datum_rucne?}.
+     * Dátum fotky: ručný (datum_rucne, prázdny = automaticky), inak z knižnice ($media[subor] = {fotenie, nahrate}),
+     * inak dátum albumu ($datumAlbumu), inak dátum nahratia (pozri GaleriaDatum). Zapíše sa len keď je známy.
      * @param list<array<string, mixed>> $fotky
      * @param list<string> $povolene
-     * @return array{0: list<array{subor:string, popis:string, titulok:string, vyrez:string}>, 1: array<int, string>}
+     * @param array<string, array{fotenie: ?string, nahrate: ?string}> $media
+     * @return array{0: list<array<string, string>>, 1: array<int, string>}
      */
-    public static function overFotky(array $fotky, array $povolene): array
+    public static function overFotky(array $fotky, array $povolene, array $media = [], ?string $datumAlbumu = null,
+        ?DateTimeImmutable $teraz = null): array
     {
+        $teraz ??= new DateTimeImmutable();
         $von = [];
         $chyby = [];
         foreach (array_values($fotky) as $i => $f) {
             $t = static fn (string $k): string => is_string($f[$k] ?? null) && mb_check_encoding($f[$k], 'UTF-8')
                 ? trim((string) preg_replace('/[\x00-\x1f\x7f]+/', ' ', $f[$k])) : '';
             $polozka = ['subor' => $t('subor'), 'popis' => $t('popis'), 'titulok' => $t('titulok'), 'vyrez' => $t('vyrez')];
+            [$rucne, $chybaDatumu] = GaleriaDatum::overDen($t('datum_rucne'), $teraz);
+            $m = $media[$polozka['subor']] ?? ['fotenie' => null, 'nahrate' => null];
+            $d = GaleriaDatum::urci($rucne, $m['fotenie'], $datumAlbumu, $m['nahrate']);
+            if ($chybaDatumu !== null) {
+                $polozka += ['datum' => $t('datum_rucne'), 'datum_zdroj' => 'rucne']; // nech sa v formulári ukáže, čo redaktor napísal
+            } elseif ($d['datum'] !== null) {
+                $polozka += ['datum' => $d['datum'], 'datum_zdroj' => (string) $d['zdroj']];
+            }
             if (!in_array($polozka['subor'], $povolene, true)) {
                 $chyby[$i] = 'Fotka nie je v knižnici.';
             } elseif ($polozka['popis'] === '') {
@@ -72,6 +92,8 @@ final class Galeria
                 $chyby[$i] = 'Popis alebo titulok je príliš dlhý.';
             } elseif ($polozka['vyrez'] !== '' && !self::jeVyrez($polozka['vyrez'])) {
                 $chyby[$i] = 'Výrez musí byť v tvare „50% 35%“ (vodorovne, zvisle; 0–100 %).';
+            } elseif ($chybaDatumu !== null) {
+                $chyby[$i] = $chybaDatumu;
             }
             $von[] = $polozka;
         }
@@ -85,9 +107,10 @@ final class Galeria
 
     /**
      * Uloží fotky do pracovnej verzie albumu (ostatné kľúče a ich poradie ostanú).
-     * @param list<array{subor:string, popis:string, titulok:string, vyrez:string}> $fotky
+     * $datumAlbumu: null = dátum albumu ostane, '' = zmaže sa, inak „RRRR-MM-DD“ (už overený).
+     * @param list<array<string, string>> $fotky
      */
-    public function uloz(array $fotky, int $verzia, int $kto): int
+    public function uloz(array $fotky, int $verzia, int $kto, ?string $datumAlbumu = null): int
     {
         $album = $this->najdi();
         if ($album === null) {
@@ -95,6 +118,11 @@ final class Galeria
         }
         $data = $album['data'];
         $data['fotky'] = $fotky;
+        if ($datumAlbumu === '') {
+            unset($data['datum']);
+        } elseif ($datumAlbumu !== null) {
+            $data['datum'] = $datumAlbumu;
+        }
         $text = Formatovac::kompaktne($data);
         $q = $this->db->prepare("UPDATE adm_obsah SET data = IF(stav = 'koncept', ?, data), koncept = IF(stav = 'koncept', NULL, ?),
             verzia = verzia + 1, upravil = ?, upravene = ? WHERE id = ? AND verzia = ?");

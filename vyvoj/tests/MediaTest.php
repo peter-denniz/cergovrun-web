@@ -316,6 +316,220 @@ final class MediaTest extends DbTestCase
         }
     }
 
+    /** Uloží galériu: $fotky = riadky albumu (kľúč = pôvodná pozícia), ku ktorým sa doplní poradie = pozícia + 1. */
+    private function ulozGaleriu(array $fotky, array $extra = [], string $krok = 'ulozit'): Odpoved
+    {
+        $album = (new Galeria($this->db, $this->hodiny()))->najdi();
+        $riadky = [];
+        foreach ($fotky as $i => $f) {
+            $riadky[$i] = $f + ['poradie' => (string) ($i + 1)];
+        }
+        return $this->post('galeria_uloz', ['verzia' => (string) $album['verzia'], 'krok' => $krok, 'fotky' => $riadky] + $extra);
+    }
+
+    /** @return array<string, mixed> */
+    private function album(): array
+    {
+        $a = (new Galeria($this->db, $this->hodiny()))->najdi();
+        self::assertNotNull($a);
+        return $a;
+    }
+
+    /** Nahrá fotky s danými dátumami fotenia ('' = neznámy) a vráti ich cesty v galérii podľa mena súboru. @return array<string, string> */
+    private function nahrajSDatumami(array $datumy): array
+    {
+        $subory = [];
+        foreach (array_keys($datumy) as $meno) {
+            $subory[] = $this->nahraty(self::jpeg(300, 200), $meno);
+        }
+        $this->post('fotky_nahrat', ['datumy' => array_values($datumy), 'popis' => 'Skúšobná fotka'], ['fotky' => $subory]);
+        $cesty = [];
+        foreach ($this->kniznica()->zoznam('fotka') as $m) {
+            $cesty[$m['povodne_meno']] = Kniznica::webCesta($m);
+        }
+        return $cesty;
+    }
+
+    public function testDatumFotkyVGaleriiNahradaRucnyDatumAValidacia(): void
+    {
+        $this->prihlas();
+        $c = $this->nahrajSDatumami(['a.jpg' => '2025-08-15 14:03:22', 'b.jpg' => '']);
+        $album = $this->album();
+        // fotky z repa nemajú dátum, v JSON nemajú ani polia datum (správanie ako doteraz)
+        foreach ($album['data']['fotky'] as $f) {
+            self::assertArrayNotHasKey('datum', $f);
+        }
+        $nahrate = null;
+        foreach ($this->kniznica()->zoznam('fotka') as $m) {
+            $nahrate = $m['nahrate'];
+        }
+        self::assertSame(303, $this->ulozGaleriu($album['data']['fotky'], ['pridat' => $c['a.jpg']])->status);
+        self::assertSame(303, $this->ulozGaleriu($this->album()['data']['fotky'], ['pridat' => $c['b.jpg']])->status);
+        $fotky = $this->album()['data']['fotky'];
+        self::assertCount(7, $fotky);
+        self::assertArrayNotHasKey('datum', $fotky[0]);
+        self::assertSame(['2025-08-15 14:03:22', 'fotenie'], [$fotky[5]['datum'], $fotky[5]['datum_zdroj']]);
+        self::assertSame([$nahrate, 'nahratie'], [$fotky[6]['datum'], $fotky[6]['datum_zdroj']]);
+
+        // dátum albumu nahradí chýbajúci dátum fotenia (aj fotkám z repa), ale nie dátum z fotoaparátu
+        self::assertSame(303, $this->ulozGaleriu($fotky, ['datum_albumu' => '1. 5. 2024'])->status);
+        $album = $this->album();
+        self::assertSame('2024-05-01', $album['data']['datum']);
+        $fotky = $album['data']['fotky'];
+        self::assertSame(['2024-05-01', 'album'], [$fotky[0]['datum'], $fotky[0]['datum_zdroj']]);
+        self::assertSame(['2024-05-01', 'album'], [$fotky[6]['datum'], $fotky[6]['datum_zdroj']]);
+        self::assertSame('fotenie', $fotky[5]['datum_zdroj']);
+        // pole datum_albumu chýba = dátum albumu ostane; prázdne = zmaže sa
+        self::assertSame(303, $this->ulozGaleriu($fotky)->status);
+        self::assertSame('2024-05-01', $this->album()['data']['datum']);
+
+        // ručný dátum má prednosť, formulár ho ukáže znova a prázdne pole ho vráti na automatický
+        $fotky[5]['datum_rucne'] = '24. 10. 2023';
+        self::assertSame(303, $this->ulozGaleriu($fotky)->status);
+        $fotky = $this->album()['data']['fotky'];
+        self::assertSame(['2023-10-24', 'rucne'], [$fotky[5]['datum'], $fotky[5]['datum_zdroj']]);
+        $telo = $this->get('galeria')->telo;
+        self::assertStringContainsString('name="fotky[5][datum_rucne]" value="2023-10-24"', $telo);
+        self::assertStringContainsString('Dátum: 24. 10. 2023', $telo);
+        self::assertStringContainsString('zadané ručne', $telo);
+        self::assertStringContainsString('dátum fotenia neznámy', $telo, 'fotky bez dátumu fotenia sú jasne označené');
+        $fotky[5]['datum_rucne'] = '';
+        self::assertSame(303, $this->ulozGaleriu($fotky)->status);
+        self::assertSame(['2025-08-15 14:03:22', 'fotenie'], [$this->album()['data']['fotky'][5]['datum'], $this->album()['data']['fotky'][5]['datum_zdroj']]);
+        self::assertSame(303, $this->ulozGaleriu($this->album()['data']['fotky'], ['datum_albumu' => ''])->status);
+        self::assertArrayNotHasKey('datum', $this->album()['data']);
+        self::assertArrayNotHasKey('datum', $this->album()['data']['fotky'][0]);
+
+        // zlý ručný dátum = 422 s hláškou, nič sa neuloží (verzia ostane)
+        $verzia = $this->album()['verzia'];
+        foreach (['2026-02-30', '2099-01-01', 'abc', '1980-01-01', '31. 4. 2025'] as $zly) {
+            $f = $this->album()['data']['fotky'];
+            $f[5]['datum_rucne'] = $zly;
+            $o = $this->ulozGaleriu($f);
+            self::assertSame(422, $o->status, $zly);
+            self::assertStringContainsString('Dátum musí byť v tvare', $o->telo);
+            self::assertSame($verzia, $this->album()['verzia'], $zly);
+        }
+        $o = $this->ulozGaleriu($this->album()['data']['fotky'], ['datum_albumu' => 'zajtra']);
+        self::assertSame(422, $o->status);
+        self::assertStringContainsString('Dátum albumu: Dátum musí byť', $o->telo);
+        self::assertSame($verzia, $this->album()['verzia']);
+
+        // po zverejnení je dátum v galeria.json na webe
+        $f = $this->album()['data']['fotky'];
+        $f[5]['datum_rucne'] = '2023-10-24';
+        self::assertSame(303, $this->ulozGaleriu($f, [], 'zverejnit')->status);
+        $web = json_decode((string) file_get_contents($this->tmp . '/web/cergovrun.sk/data/galeria.json'), true);
+        self::assertSame(['2023-10-24', 'rucne'], [$web['fotky'][5]['datum'], $web['fotky'][5]['datum_zdroj']]);
+        self::assertArrayNotHasKey('datum', $web['fotky'][0]);
+    }
+
+    public function testGaleriaFilterAZoradenieSuLenPohladAUlozenieNicNestrati(): void
+    {
+        $this->prihlas();
+        $f = $this->album()['data']['fotky'];
+        // dátumy: 0 = 2024, 1 = 2026, 2 = 2025, 3 a 4 bez dátumu
+        $f[0]['datum_rucne'] = '2024-01-10';
+        $f[1]['datum_rucne'] = '2026-05-05';
+        $f[2]['datum_rucne'] = '2025-03-03';
+        self::assertSame(303, $this->ulozGaleriu($f)->status);
+        $povodne = array_column($this->album()['data']['fotky'], 'subor');
+
+        $poradieRiadkov = static function (string $telo): array {
+            preg_match_all('/name="fotky\[(\d+)\]\[poradie\]" value="(\d+)"/', $telo, $m);
+            self::assertSame(array_map(static fn ($i) => (string) ($i + 1), $m[1]), $m[2], 'číslo poradia = pôvodná pozícia');
+            return array_map('intval', $m[1]);
+        };
+        $vsetky = $this->get('galeria')->telo;
+        self::assertSame([0, 1, 2, 3, 4], $poradieRiadkov($vsetky));
+        self::assertSame([1, 2, 0, 3, 4], $poradieRiadkov($this->get('galeria', ['zoradit' => 'najnovsie'])->telo), 'bez dátumu na konci');
+        self::assertSame([0, 2, 1, 3, 4], $poradieRiadkov($this->get('galeria', ['zoradit' => 'najstarsie'])->telo));
+        self::assertSame([0, 1, 2, 3, 4], $poradieRiadkov($this->get('galeria', ['zoradit' => 'hocico'])->telo), 'neznáme zoradenie = vlastné');
+
+        // filter roka: ostatné riadky sú len skryté, stále sú vo formulári a odošlú sa
+        foreach (['2025' => 4, 'bez' => 3, '1999' => 5, 'x' => 0] as $rok => $skrytych) {
+            $telo = $this->get('galeria', ['rok' => (string) $rok])->telo;
+            self::assertSame(5, preg_match_all('/name="fotky\[\d+\]\[subor\]"/', $telo), "rok $rok: všetky riadky vo formulári");
+            self::assertSame($skrytych, preg_match_all('/<tr hidden>/', $telo), "rok $rok");
+        }
+        self::assertStringContainsString('<option value="2025" selected>2025 (1)</option>', $this->get('galeria', ['rok' => '2025'])->telo);
+        self::assertStringContainsString('bez dátumu (2)', $vsetky);
+
+        // uloženie zo zoradeného zobrazenia (riadky idú v poradí 1, 2, 0, 3, 4, kľúče ostávajú pôvodné) nič nepreusporiada
+        $riadky = $this->album()['data']['fotky'];
+        $zoradene = [];
+        foreach ([1, 2, 0, 3, 4] as $i) {
+            $zoradene[$i] = $riadky[$i];
+        }
+        self::assertSame(303, $this->ulozGaleriu($zoradene)->status);
+        self::assertSame($povodne, array_column($this->album()['data']['fotky'], 'subor'));
+        // v zoradenom zobrazení sa dá prepísať číslo poradia: fotka 4 (pôvodne piata) na začiatok
+        $zoradene[4]['poradie'] = '1';
+        $album = $this->album();
+        $riadky = [];
+        foreach ($zoradene as $i => $r) {
+            $riadky[$i] = $r + ['poradie' => (string) ($i + 1)];
+        }
+        $riadky[4]['poradie'] = '1';
+        $o = $this->post('galeria_uloz', ['verzia' => (string) $album['verzia'], 'krok' => 'ulozit', 'fotky' => $riadky]);
+        self::assertSame(303, $o->status);
+        self::assertSame([$povodne[4], $povodne[0], $povodne[1], $povodne[2], $povodne[3]], array_column($this->album()['data']['fotky'], 'subor'));
+        // zobrazenie filtrom ani zoradením nezmenilo verziu albumu
+        $verzia = $this->album()['verzia'];
+        $this->get('galeria', ['rok' => '2024', 'zoradit' => 'najnovsie']);
+        self::assertSame($verzia, $this->album()['verzia']);
+    }
+
+    public function testFotkyFilterRokaZoradenieAUpravaDatumuFotenia(): void
+    {
+        $this->prihlas();
+        $this->nahrajSDatumami(['a.jpg' => '2025-08-15 14:03:22', 'b.jpg' => '2024-01-02 03:04:05', 'c.jpg' => '']);
+        $mena = static function (string $telo): array {
+            preg_match_all('/<span class="male">([abc])\.jpg<\/span>/', $telo, $m);
+            return $m[1];
+        };
+        self::assertSame(['c', 'b', 'a'], $mena($this->get('fotky')->telo), 'predvolene podľa nahratia (c je posledná nahraná)');
+        self::assertSame(['c', 'a', 'b'], $mena($this->get('fotky', ['zoradit' => 'najnovsie'])->telo), 'c nemá dátum fotenia, platí dátum nahratia 2026');
+        self::assertSame(['b', 'a', 'c'], $mena($this->get('fotky', ['zoradit' => 'najstarsie'])->telo));
+        $telo = $this->get('fotky', ['rok' => '2024'])->telo;
+        self::assertSame(['b'], $mena($telo));
+        self::assertStringContainsString('(1 z 3)', $telo);
+        self::assertStringContainsString('<option value="2026">2026 (1)</option>', $telo);
+        self::assertSame([], $mena($this->get('fotky', ['rok' => '1999'])->telo));
+        self::assertStringContainsString('Tomuto filtru nevyhovuje žiadna fotka', $this->get('fotky', ['rok' => '1999'])->telo);
+        self::assertSame(['c', 'b', 'a'], $mena($this->get('fotky', ['rok' => '<x>', 'zoradit' => '<x>'])->telo), 'zlé hodnoty = bez filtra');
+        $telo = $this->get('fotky')->telo;
+        self::assertStringContainsString('Dátum: 15. 8. 2025 14:03', $telo);
+        self::assertStringContainsString('dátum fotenia neznámy', $telo);
+
+        // ručná úprava dátumu fotenia
+        $id = [];
+        foreach ($this->kniznica()->zoznam('fotka') as $m) {
+            $id[$m['povodne_meno']] = $m['id'];
+        }
+        $datum = fn (string $meno): ?string => $this->kniznica()->najdi($id[$meno])['datum_fotenia'];
+        $this->post('fotka_upravit', ['id' => (string) $id['a.jpg'], 'popis' => 'A', 'datum' => '15. 8. 2025']);
+        self::assertSame('2025-08-15 14:03:22', $datum('a.jpg'), 'rovnaký deň = čas z fotoaparátu ostane');
+        $this->post('fotka_upravit', ['id' => (string) $id['a.jpg'], 'popis' => 'A', 'datum' => '2023-10-24']);
+        self::assertSame('2023-10-24 00:00:00', $datum('a.jpg'));
+        self::assertSame('Popis fotky je uložený.', $this->sprava());
+        $this->post('fotka_upravit', ['id' => (string) $id['c.jpg'], 'popis' => 'C', 'datum' => '2022-02-02']);
+        self::assertSame('2022-02-02 00:00:00', $datum('c.jpg'));
+        $this->post('fotka_upravit', ['id' => (string) $id['c.jpg'], 'popis' => 'C', 'datum' => '']);
+        self::assertNull($datum('c.jpg'), 'prázdny dátum = neznámy');
+        // bez poľa datum sa dátum nemení (staré formuláre)
+        $this->post('fotka_upravit', ['id' => (string) $id['b.jpg'], 'popis' => 'B']);
+        self::assertSame('2024-01-02 03:04:05', $datum('b.jpg'));
+        // zlý dátum: hláška a nič sa neuloží (ani popis)
+        foreach (['2026-02-30', '2099-01-01', 'abc', '1980-01-01'] as $zly) {
+            $this->post('fotka_upravit', ['id' => (string) $id['b.jpg'], 'popis' => 'Nový popis', 'datum' => $zly]);
+            self::assertStringStartsWith('!Dátum musí byť v tvare', $this->sprava(), $zly);
+            self::assertSame('2024-01-02 03:04:05', $datum('b.jpg'));
+            self::assertSame('B', $this->kniznica()->najdi($id['b.jpg'])['popis']);
+        }
+        self::assertStringContainsString('name="datum" value="2024-01-02"', $this->get('fotky')->telo);
+    }
+
     public function testNadlimitovaFotkaDostaneSrozumitelnuSlovenskuHlasku(): void
     {
         $this->prihlas();
@@ -459,7 +673,9 @@ final class MediaTest extends DbTestCase
         $nove = (new Galeria($this->db, $this->hodiny()))->najdi();
         self::assertTrue($nove['ma_koncept']);
         self::assertCount(5, $nove['data']['fotky']);
-        self::assertSame(['subor' => $velka, 'popis' => 'Cieľ v hmle', 'titulok' => '', 'vyrez' => ''], $nove['data']['fotky'][4]);
+        // fotka bez EXIF dátumu dostane dátum nahratia (a zdroj, aby bolo jasné, že dátum fotenia nie je známy)
+        self::assertSame(['subor' => $velka, 'popis' => 'Cieľ v hmle', 'titulok' => '', 'vyrez' => '',
+            'datum' => $m['nahrate'], 'datum_zdroj' => 'nahratie'], $nove['data']['fotky'][4]);
 
         // presun na začiatok, zlý výrez = 422 a nič sa neuloží
         $fotky = [];

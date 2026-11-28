@@ -6,6 +6,7 @@ namespace Cergovrun\Admin;
 use Cergovrun\Media\Kniznica;
 use Cergovrun\Media\Limity;
 use Cergovrun\Obsah\Galeria;
+use Cergovrun\Obsah\GaleriaDatum;
 use Cergovrun\Obsah\Zverejnenie;
 use DomainException;
 use Throwable;
@@ -51,11 +52,12 @@ final class MediaAkcie
     {
         try {
             return match ($akcia) {
-                'fotky' => $this->fotky($ja),
+                'fotky' => $this->fotky($p, $ja),
                 'fotky_nahrat' => $this->nahratFotky($p, $ja),
                 'fotka_upravit' => $this->upravit($p, 'fotky'),
                 'fotka_zmazat' => $this->zmazat($p, 'fotky'),
-                'galeria' => $this->galeria($ja, nahlad: $p->get('nahlad')),
+                'galeria' => $this->galeria($ja, nahlad: $p->get('nahlad'), rok: GaleriaDatum::filterRoka($p->get('rok')),
+                    zoradit: GaleriaDatum::zoradenie($p->get('zoradit'), SablonyMedia::ZORADENIE_GALERIE)),
                 'galeria_uloz' => $this->ulozGaleriu($p, $ja),
                 'galeria_zahodit' => $this->zahoditGaleriu($ja),
                 'media_subor' => $this->suborAdmin($p),
@@ -109,13 +111,30 @@ final class MediaAkcie
     }
 
     /** @param array<string, mixed> $ja */
-    private function fotky(array $ja): Odpoved
+    private function fotky(Poziadavka $p, array $ja): Odpoved
     {
+        // Filter roka a zoradenie sú len pohľad na zoznam (nič sa nemení). Dátum fotky = dátum fotenia, inak dátum nahratia.
+        $vsetky = $this->kniznica->zoznam('fotka');
+        foreach ($vsetky as &$m) {
+            $d = GaleriaDatum::urci(null, $m['datum_fotenia'], null, $m['nahrate']);
+            $m['datum'] = $d['datum'];
+            $m['datum_zdroj'] = $d['zdroj'];
+        }
+        unset($m);
+        $datumy = array_column($vsetky, 'datum');
+        $rok = GaleriaDatum::filterRoka($p->get('rok'));
+        $zoradit = GaleriaDatum::zoradenie($p->get('zoradit'), SablonyMedia::ZORADENIE_FOTIEK);
+        $zobrazit = [];
+        foreach (GaleriaDatum::poradie($datumy, $zoradit) as $i) {
+            if (GaleriaDatum::vyhovuje($vsetky[$i]['datum'], $rok)) {
+                $zobrazit[] = $vsetky[$i];
+            }
+        }
         $obsah = Sablony::flash($this->relacia->vezmiSpravu())
-            . SablonyMedia::fotky($this->cesta, $this->relacia->csrfToken(), $this->kniznica->zoznam('fotka'), $this->pouzitia('fotka'));
+            . SablonyMedia::fotky($this->cesta, $this->relacia->csrfToken(), $zobrazit, $this->pouzitia('fotka'),
+                ['rok' => $rok, 'zoradit' => $zoradit, 'roky' => GaleriaDatum::roky($datumy), 'celkom' => count($vsetky)]);
         return $this->stranka('Fotky', $obsah, $ja, 'fotky');
     }
-
     /** @param array<string, mixed> $ja */
     private function nahratFotky(Poziadavka $p, array $ja): Odpoved
     {
@@ -155,6 +174,9 @@ final class MediaAkcie
     private function upravit(Poziadavka $p, string $kam): Odpoved
     {
         $m = $this->polozka($p, $kam);
+        if ($kam === 'fotky' && array_key_exists('datum', $p->post)) { // dátum sa overí skôr, než sa čokoľvek uloží
+            $this->kniznica->upravDatum($m['id'], $p->post('datum'));
+        }
         $this->kniznica->upravPopis($m['id'], $p->post('popis'));
         $this->relacia->nastavSpravu($kam === 'fotky' ? 'Popis fotky je uložený.' : 'Názov súboru je uložený.');
         return Odpoved::presmeruj($this->cesta . '?a=' . $kam);
@@ -171,15 +193,30 @@ final class MediaAkcie
 
     /** @param array<string, mixed> $ja */
     private function galeria(array $ja, ?array $fotky = null, array $chyby = [], string $sprava = '', int $status = 200,
-        string $nahlad = ''): Odpoved
+        string $nahlad = '', string $rok = '', string $zoradit = 'vlastne', ?string $datumAlbumu = null): Odpoved
     {
         $album = $this->galeria->najdi();
         if ($album === null) {
             return $this->stranka('Galéria', Sablony::sprava('Galéria v databáze chýba (najprv treba importovať data/*.json).', true), $ja, 'galeria', 404);
         }
+        $fotky = $fotky ?? array_values($album['data']['fotky'] ?? []);
+        $datumAlbumu ??= is_string($album['data']['datum'] ?? null) ? $album['data']['datum'] : '';
+        // Dátum každej fotky sa počíta naživo (ručný, z fotoaparátu, albumu, nahratia), aby bol vidieť aj pred uložením.
+        $media = $this->mediaDatumy();
+        $datumy = [];
+        foreach ($fotky as $i => $f) {
+            // ručný dátum: z uloženej fotky (datum_zdroj = rucne) alebo z odoslaného formulára (datum_rucne)
+            $rucne = is_string($f['datum_rucne'] ?? null) ? $f['datum_rucne']
+                : (($f['datum_zdroj'] ?? '') === 'rucne' && is_string($f['datum'] ?? null) ? $f['datum'] : '');
+            $fotky[$i]['datum_rucne'] = $rucne;
+            $m = $media[(string) ($f['subor'] ?? '')] ?? ['fotenie' => null, 'nahrate' => null];
+            $datumy[$i] = GaleriaDatum::urci(GaleriaDatum::platny(trim($rucne)) ? trim($rucne) : null, $m['fotenie'],
+                GaleriaDatum::platny($datumAlbumu) ? $datumAlbumu : null, $m['nahrate']);
+        }
         $obsah = ($sprava !== '' ? $sprava : Sablony::flash($this->relacia->vezmiSpravu()))
-            . SablonyMedia::galeria($this->cesta, $this->relacia->csrfToken(), $album, $fotky ?? array_values($album['data']['fotky'] ?? []),
-                $chyby, $this->fotkyPreGaleriu(), $this->nahladyAdmin(), $this->adresaNahladu($nahlad));
+            . SablonyMedia::galeria($this->cesta, $this->relacia->csrfToken(), $album, $fotky,
+                $chyby, $this->fotkyPreGaleriu(), $this->nahladyAdmin(), $this->adresaNahladu($nahlad), $datumy, $datumAlbumu,
+                ['rok' => $rok, 'zoradit' => $zoradit, 'roky' => GaleriaDatum::roky(array_column($datumy, 'datum'))]);
         return $this->stranka('Galéria', $obsah, $ja, 'galeria', $status);
     }
 
@@ -194,7 +231,9 @@ final class MediaAkcie
             if (!is_array($r)) {
                 continue;
             }
-            $pozicia++; // číslo, ktoré mal riadok vo formulári (1, 2, …)
+            // Číslo, ktoré mal riadok pri otvorení formulára (1, 2, …). Berie sa z kľúča riadka, nie z miesta v odoslaní:
+            // pri zobrazení zoradenom podľa dátumu idú riadky v inom poradí, ale kľúč ostáva pôvodné poradie v albume.
+            $pozicia = is_int($i) ? $i + 1 : $pozicia + 1;
             if (($r['odobrat'] ?? '') === '1') {
                 continue;
             }
@@ -212,11 +251,25 @@ final class MediaAkcie
         if ($pridat !== '') {
             $fotky[] = ['subor' => $pridat, 'popis' => $this->popisPodlaCesty($pridat), 'titulok' => '', 'vyrez' => ''];
         }
-        [$overene, $chyby] = Galeria::overFotky($fotky, array_keys($povolene));
-        if ($chyby !== []) {
-            return $this->galeria($ja, $overene, $chyby, Sablony::sprava('Galéria sa neuložila, doplňte alebo opravte označené fotky.', true), 422);
+        // Dátum albumu: pole chýba = ostáva doterajší, prázdne = zmaže sa, inak musí byť platný deň.
+        $datumAlbumu = null;
+        if (array_key_exists('datum_albumu', $p->post)) {
+            [$den, $chybaAlbumu] = GaleriaDatum::overDen($p->post('datum_albumu'), $this->galeria->dnes());
+            if ($chybaAlbumu !== null) {
+                return $this->galeria($ja, array_values($fotky), [], Sablony::sprava('Dátum albumu: ' . $chybaAlbumu, true), 422,
+                    datumAlbumu: trim($p->post('datum_albumu')));
+            }
+            $datumAlbumu = $den ?? '';
         }
-        $id = $this->galeria->uloz($overene, (int) $p->post('verzia'), (int) $ja['id']);
+        $stary = $this->galeria->najdi();
+        $platnyAlbum = $datumAlbumu ?? (is_string($stary['data']['datum'] ?? null) ? $stary['data']['datum'] : null);
+        [$overene, $chyby] = Galeria::overFotky($fotky, array_keys($povolene), $this->mediaDatumy(),
+            $platnyAlbum === '' ? null : $platnyAlbum, $this->galeria->dnes());
+        if ($chyby !== []) {
+            return $this->galeria($ja, $overene, $chyby, Sablony::sprava('Galéria sa neuložila, doplňte alebo opravte označené fotky.', true), 422,
+                datumAlbumu: $datumAlbumu);
+        }
+        $id = $this->galeria->uloz($overene, (int) $p->post('verzia'), (int) $ja['id'], $datumAlbumu);
         if ($krok === 'zverejnit') {
             try {
                 $this->zverejnenie->zverejni(fn () => $this->galeria->oznacZverejnene((int) $ja['id']));
@@ -320,6 +373,19 @@ final class MediaAkcie
         }
         foreach ($this->kniznica->zoznam('fotka') as $m) {
             $von[Kniznica::webCesta($m)] = ($m['popis'] !== '' ? $m['popis'] : $m['povodne_meno']) . ' (' . $m['sirka'] . '×' . $m['vyska'] . ')';
+        }
+        return $von;
+    }
+
+    /**
+     * Dátumy fotiek knižnice podľa cesty v galérii: fotenie (z fotoaparátu alebo upravené ručne) a nahratie.
+     * @return array<string, array{fotenie: ?string, nahrate: ?string}>
+     */
+    private function mediaDatumy(): array
+    {
+        $von = [];
+        foreach ($this->kniznica->zoznam('fotka') as $m) {
+            $von[Kniznica::webCesta($m)] = ['fotenie' => $m['datum_fotenia'], 'nahrate' => $m['nahrate']];
         }
         return $von;
     }

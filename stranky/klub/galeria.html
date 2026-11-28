@@ -3,6 +3,13 @@
       Fotky a ich poradie sa menia v administrácii (Galéria); vykreslí ich klub/galeria.js. -->
  <section class="band wrap" id="galeria-vsetky" aria-labelledby="gh">
   <div class="shead"><h1 id="gh" class="h2">Galéria</h1><span class="lab" id="gNazov"></span></div>
+  <!-- Filter a zoradenie vytvára galeria.js (bez JS sa galéria nezobrazí vôbec, ako doteraz); dátum fotky je v data-datum. -->
+  <div class="gal-filter" id="gFilter" hidden>
+   <div class="gal-roky" id="gRoky" role="group" aria-label="Filter podľa roka"></div>
+   <div class="gal-zorad"><label for="gZoradit" class="lab">Zoradenie</label>
+    <select id="gZoradit"><option value="">Poradie klubu</option><option value="najnovsie">Najnovšie prvé</option><option value="najstarsie">Najstaršie prvé</option></select></div>
+  </div>
+  <p class="lab gal-pocet" id="gPocet" role="status" aria-live="polite"></p>
   <div class="gal gal-vsetky" id="gFotky"></div>
  </section>
 </main>
