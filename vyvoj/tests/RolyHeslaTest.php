@@ -31,6 +31,7 @@ final class RolyHeslaTest extends TestCase
             'zalohy' => [false, true, true],
             'zalohy_stiahnut' => [false, false, true],
             'pouzivatelia' => [false, false, true],
+            'migracie' => [false, false, true],
         ];
         foreach ($tabulka as $opravnenie => [$r, $a, $h]) {
             yield "redaktor/$opravnenie" => ['redaktor', $opravnenie, $r];

@@ -12,7 +12,7 @@ do webrootu pôjde len tenký `admin/index.php` a `api/vyzvy/index.php` (kroky 2
 | `app/src/Prostredie.php` | `Prostredie::over()` na začiatku webových vstupov: chýbajúce `pdo_mysql`, `mbstring` alebo `sodium` = jasná chyba (bez záložného riešenia) |
 | `app/src/Migracie.php` | spúšťač migrácií, evidencia v `adm_migracie` |
 | `app/migracie/NNNN_nazov.sql` | migrácie, spúšťajú sa v poradí názvu |
-| `app/migruj.php` | `php app/migruj.php` spustí nespustené migrácie (len z príkazového riadku) |
+| `app/migruj.php` | `php app/migruj.php` spustí nespustené migrácie (len z príkazového riadku). Bez CLI (Websupport): administrácia pri nespustených migráciách ukáže „Databáza potrebuje aktualizáciu (chýba: …)“ a hlavnému adminovi tlačidlo **Aktualizovať databázu** (tá istá logika; ostatní vidia „kontaktujte správcu“; prihlásenie funguje ďalej). Zmenenú už spustenú migráciu tlačidlo neopraví. |
 | `app/vyzvy/admin.php` | funkcie Výziev pre administráciu (menný priestor `Vyzvy`, kontrakt v `zadanie-vyzvy.md`): `rebricek`, `skrytZaznam`, `zmazatZaznam`, `vyzvaCitaj`, `vyzvaUloz`; len DB nad `vyz_zaznamy` a `vyz_vyzva`, nikdy nevracia `kluc`; načítava ho `Obsah\VyzvaSprava` cez `require_once` (autoloader tried nepokrýva) |
 | `config/config.example.php` | vzor konfigurácie; skutočný `config/config.php` je v `.gitignore` |
 | `vyvoj/` | `composer.json`, PHPUnit (`phpunit.xml.dist`, `tests/`); Composer je len na vývoj. Nie je v koreni repa, lebo Netlify by pri `composer.json` v koreni spustil `composer install`. Na server nejde. |

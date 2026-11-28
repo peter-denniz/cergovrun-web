@@ -33,6 +33,7 @@ final class Roly
         'zalohy' => 'admin',
         'zalohy_stiahnut' => 'hlavny_admin',
         'pouzivatelia' => 'hlavny_admin',
+        'migracie' => 'hlavny_admin',
     ];
 
     public static function jePlatna(string $rola): bool

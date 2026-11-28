@@ -6,6 +6,7 @@ namespace Cergovrun\Admin;
 use Cergovrun\Db;
 use Cergovrun\Konfig;
 use Cergovrun\Media\Kniznica;
+use Cergovrun\Migracie;
 use Cergovrun\Media\Spracovanie;
 use Cergovrun\Obsah\Galeria;
 use Cergovrun\Obsah\Historia;
@@ -92,6 +93,7 @@ final class Web
                 $vzhlad,
                 $vyzvy,
                 $stranky,
+                new Migracie($db, Migracie::predvolenyPriecinok()),
             );
             $metoda = (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET');
             if (self::prekrocilLimit($metoda, $_POST, $_FILES, (int) ($_SERVER['CONTENT_LENGTH'] ?? 0))) {
@@ -118,9 +120,28 @@ final class Web
         } catch (Throwable $e) {
             error_log('Administrácia Čergovrun: ' . $e->getMessage() . ' v ' . $e->getFile() . ':' . $e->getLine());
             $odpoved = new Odpoved(500, '<!doctype html><meta charset="utf-8"><title>Chyba</title>'
-                . '<p>Administrácia má chybu. Skúste to neskôr alebo kontaktujte správcu.</p>', ['Content-Type' => 'text/html; charset=utf-8']);
+                . '<p>' . self::textChyby(isset($db) ? $db : null) . '</p>', ['Content-Type' => 'text/html; charset=utf-8']);
         }
         self::posli($odpoved);
+    }
+
+    /**
+     * Text chybovej stránky. Ak chyba vznikla pri nespustených migráciách (napr. sa nedá ani prihlásiť), povie to jasne.
+     */
+    public static function textChyby(?\PDO $db, ?string $priecinok = null): string
+    {
+        if ($db !== null) {
+            try {
+                $stav = (new Migracie($db, $priecinok ?? Migracie::predvolenyPriecinok()))->stav();
+                if ($stav['chybajuce'] !== []) {
+                    return Sablony::e('Databáza potrebuje aktualizáciu (chýba: ' . implode(', ', $stav['chybajuce'])
+                        . '). Správca ju aktualizuje príkazom php app/migruj.php alebo tlačidlom Aktualizovať databázu po prihlásení ako hlavný admin.');
+                }
+            } catch (Throwable) {
+                // pôvodná chyba je v logu, tu stačí všeobecný text
+            }
+        }
+        return 'Administrácia má chybu. Skúste to neskôr alebo kontaktujte správcu.';
     }
 
     /**

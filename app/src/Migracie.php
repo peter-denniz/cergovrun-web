@@ -74,6 +74,30 @@ final class Migracie
         }
     }
 
+    /**
+     * Lacná kontrola bez zápisu (administrácia ju volá raz na požiadavku): súbory, ktoré v adm_migracie chýbajú,
+     * a už spustené, ktorých súbor sa zmenil. Chýbajúca tabuľka adm_migracie = chýbajú všetky.
+     * @return array{chybajuce: list<string>, zmenene: list<string>}
+     */
+    public function stav(): array
+    {
+        try {
+            $spustene = $this->spustene();
+        } catch (\PDOException) {
+            $spustene = [];
+        }
+        $chybajuce = [];
+        $zmenene = [];
+        foreach ($this->subory() as $nazov => $cesta) {
+            if (!isset($spustene[$nazov])) {
+                $chybajuce[] = $nazov;
+            } elseif (!hash_equals($spustene[$nazov], self::kontrolnySucet((string) file_get_contents($cesta)))) {
+                $zmenene[] = $nazov;
+            }
+        }
+        return ['chybajuce' => $chybajuce, 'zmenene' => $zmenene];
+    }
+
     /** @return array<string, string> názov => cesta, zoradené */
     public function subory(): array
     {

@@ -14,6 +14,8 @@ use Cergovrun\Admin\Prihlasenie;
 use Cergovrun\Admin\Relacia;
 use Cergovrun\Admin\SuborovaPosta;
 use Cergovrun\Admin\Tokeny;
+use Cergovrun\Admin\Web;
+use Cergovrun\Migracie;
 
 /** Celé toky cez Aplikacia::spracuj: CSRF, roly pri akciách, pozvánka, obnova hesla, odhlásenie. */
 final class AplikaciaTest extends DbTestCase
@@ -27,6 +29,8 @@ final class AplikaciaTest extends DbTestCase
     /** @var list<array{string, string, string}> */
     private array $posta = [];
     private int $hlavnyId;
+    private ?Migracie $migracie = null;
+    private ?string $priecinokMigracii = null;
 
     protected function setUp(): void
     {
@@ -61,6 +65,7 @@ final class AplikaciaTest extends DbTestCase
             $posta,
             self::URL,
             $this->hodiny(),
+            migracie: $this->migracie,
         );
     }
 
@@ -286,5 +291,117 @@ final class AplikaciaTest extends DbTestCase
         self::assertStringContainsString("Komu: jana@example.sk\nPredmet: Predmet  Bcc: zly@x.sk\n", $obsah);
         unlink($subor);
         rmdir(dirname($subor));
+    }
+
+    // --- Nespustené migrácie (oprava 0010/0011): jasná hláška a tlačidlo Aktualizovať databázu ---
+
+    private const MIGRACIA_NAVYSE = '9999_lista_test.sql';
+
+    protected function tearDown(): void
+    {
+        if ($this->priecinokMigracii !== null) {
+            $this->db->exec('DROP TABLE IF EXISTS adm_test_migracia');
+            $this->db->prepare('DELETE FROM adm_migracie WHERE nazov = ?')->execute([self::MIGRACIA_NAVYSE]);
+            array_map('unlink', glob($this->priecinokMigracii . '/*') ?: []);
+            @rmdir($this->priecinokMigracii);
+            $this->priecinokMigracii = null;
+        }
+        parent::tearDown();
+    }
+
+    /** Skutočné migrácie + jedna navyše (nespustená); $zmen = obsah, ktorým sa prepíše 0001 (zmenený kontrolný súčet). */
+    private function sMigraciou(?string $zmen = null): void
+    {
+        $this->priecinokMigracii = sys_get_temp_dir() . '/cergovrun_migr_app_' . bin2hex(random_bytes(5));
+        mkdir($this->priecinokMigracii);
+        foreach (glob(Migracie::predvolenyPriecinok() . '/*.sql') ?: [] as $s) {
+            copy($s, $this->priecinokMigracii . '/' . basename($s));
+        }
+        if ($zmen !== null) {
+            file_put_contents($this->priecinokMigracii . '/0001_adm_pouzivatelia.sql', $zmen);
+        } else {
+            file_put_contents($this->priecinokMigracii . '/' . self::MIGRACIA_NAVYSE, "CREATE TABLE adm_test_migracia (id INT) ENGINE=InnoDB;\n");
+        }
+        $this->migracie = new Migracie($this->db, $this->priecinokMigracii);
+    }
+
+    private function tabulkaExistuje(): bool
+    {
+        return (int) $this->db->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()"
+            . " AND table_name = 'adm_test_migracia'")->fetchColumn() === 1;
+    }
+
+    public function testBezChybajucichMigraciiFungujeNormalne(): void
+    {
+        $this->migracie = new Migracie($this->db, Migracie::predvolenyPriecinok());
+        $this->prihlas('sef@example.sk');
+        self::assertSame(200, $this->get('prehlad')->status);
+    }
+
+    public function testChybajucaMigraciaHlavnyAdminVidiZoznamATlacidlo(): void
+    {
+        $this->sMigraciou();
+        self::assertSame(200, $this->get('prihlasenie')->status, 'prihlásenie funguje aj pri chýbajúcej migrácii');
+        self::assertSame(303, $this->prihlas('sef@example.sk')->status);
+        $o = $this->get('pouzivatelia');
+        self::assertSame(503, $o->status);
+        self::assertStringContainsString('Databáza potrebuje aktualizáciu (chýba: ' . self::MIGRACIA_NAVYSE . ')', $o->telo);
+        self::assertStringContainsString('php app/migruj.php', $o->telo);
+        self::assertStringContainsString('action="/admin/?a=migruj"', $o->telo);
+        self::assertStringContainsString('Aktualizovať databázu</button>', $o->telo);
+        self::assertStringContainsString('name="csrf"', $o->telo);
+    }
+
+    public function testChybajucaMigraciaOstatniVidiaLenKontaktujteSpravcu(): void
+    {
+        $this->sMigraciou();
+        $this->prihlas('redaktor@example.sk');
+        $o = $this->get('prehlad');
+        self::assertSame(503, $o->status);
+        self::assertStringContainsString('Kontaktujte správcu', $o->telo);
+        self::assertStringNotContainsString(self::MIGRACIA_NAVYSE, $o->telo);
+        self::assertStringNotContainsString('Aktualizovať databázu', $o->telo);
+        self::assertSame(403, $this->post('migruj', [])->status);
+        self::assertFalse($this->tabulkaExistuje());
+    }
+
+    public function testAktualizaciaBezCsrfJeOdmietnuta(): void
+    {
+        $this->sMigraciou();
+        $this->prihlas('sef@example.sk');
+        self::assertSame(403, $this->post('migruj', [], sCsrf: false)->status);
+        self::assertSame(403, $this->post('migruj', ['csrf' => str_repeat('0', 64)], sCsrf: false)->status);
+        self::assertFalse($this->tabulkaExistuje());
+        self::assertSame(405, $this->get('migruj')->status);
+    }
+
+    public function testAktualizaciaSpustiMigracie(): void
+    {
+        $this->sMigraciou();
+        $this->prihlas('sef@example.sk');
+        self::assertSame(303, $this->post('migruj', [])->status);
+        self::assertTrue($this->tabulkaExistuje());
+        self::assertSame(['chybajuce' => [], 'zmenene' => []], $this->migracie->stav());
+        $o = $this->get('prehlad');
+        self::assertSame(200, $o->status);
+        self::assertStringContainsString('Databáza je aktualizovaná (spustené: ' . self::MIGRACIA_NAVYSE . ')', $o->telo);
+    }
+
+    public function testZmenenaMigraciaBezTlacidla(): void
+    {
+        $this->sMigraciou("-- zmenená\nCREATE TABLE x (id INT);\n");
+        $this->prihlas('sef@example.sk');
+        $o = $this->get('prehlad');
+        self::assertSame(503, $o->status);
+        self::assertStringContainsString('Už spustená migrácia sa zmenila: 0001_adm_pouzivatelia.sql', $o->telo);
+        self::assertStringNotContainsString('Aktualizovať databázu</button>', $o->telo);
+    }
+
+    public function testChybovaStrankaPovieOChybajucejMigracii(): void
+    {
+        $this->sMigraciou();
+        self::assertStringContainsString('chýba: ' . self::MIGRACIA_NAVYSE, Web::textChyby($this->db, $this->priecinokMigracii));
+        self::assertStringContainsString('Administrácia má chybu', Web::textChyby($this->db));
+        self::assertStringContainsString('Administrácia má chybu', Web::textChyby(null));
     }
 }

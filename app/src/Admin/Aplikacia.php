@@ -3,9 +3,11 @@ declare(strict_types=1);
 
 namespace Cergovrun\Admin;
 
+use Cergovrun\Migracie;
 use Closure;
 use DateTimeImmutable;
 use DomainException;
+use Throwable;
 
 /**
  * Smerovanie a akcie administrácie (krok 2: prihlásenie, obnova hesla, pozvánky, používatelia; krok 5: Novinky v NovinkyAkcie).
@@ -26,6 +28,7 @@ final class Aplikacia
         'pozvat' => [['POST'], 'pouzivatelia'],
         'rola' => [['POST'], 'pouzivatelia'],
         'blokovat' => [['POST'], 'pouzivatelia'],
+        'migruj' => [['POST'], 'migracie'],
     ];
 
     /** Nový odkaz na obnovu hesla najskôr po 5 minútach (ochrana pred zahltením schránky). */
@@ -54,6 +57,7 @@ final class Aplikacia
         private ?VzhladAkcie $vzhlad = null,
         private ?VyzvyAkcie $vyzvy = null,
         private ?StrankyAkcie $stranky = null,
+        private ?Migracie $migracie = null,
     ) {
         $this->cesta = self::cestaZUrl($adminUrl);
     }
@@ -96,6 +100,16 @@ final class Aplikacia
             if (!Roly::smie((string) $ja['rola'], $opravnenie)) {
                 return $this->stranka('Prístup zamietnutý', '<p>Na túto časť nemáte oprávnenie.</p>', $ja, 403);
             }
+            // Nespustené migrácie: namiesto chyby PDO jasná hláška (verejné akcie – prihlásenie, obnova hesla – idú ďalej).
+            if ($this->migracie !== null) {
+                if ($akcia === 'migruj') {
+                    return $this->migruj($ja);
+                }
+                $stav = $this->migracie->stav();
+                if ($stav['chybajuce'] !== [] || $stav['zmenene'] !== []) {
+                    return $this->staraDatabaza($stav, $ja);
+                }
+            }
         }
 
         if (isset(NovinkyAkcie::AKCIE[$akcia]) && $this->novinky !== null && $ja !== null) {
@@ -131,7 +145,53 @@ final class Aplikacia
             'pozvat' => $this->pozvat($p, $ja),
             'rola' => $this->zmenRolu($p, $ja),
             'blokovat' => $this->blokovat($p, $ja),
+            'migruj' => $this->presmeruj('prehlad'),
         };
+    }
+
+    /**
+     * Stránka „Databáza potrebuje aktualizáciu“ (503). Hlavný admin vidí zoznam a tlačidlo, ostatní len výzvu kontaktovať správcu.
+     * @param array{chybajuce: list<string>, zmenene: list<string>} $stav
+     * @param array<string, mixed> $ja
+     */
+    private function staraDatabaza(array $stav, array $ja): Odpoved
+    {
+        $obsah = Sablony::flash($this->relacia->vezmiSpravu());
+        if (!Roly::smie((string) $ja['rola'], 'migracie')) {
+            $obsah .= Sablony::sprava('Databáza potrebuje aktualizáciu. Kontaktujte správcu (hlavného admina), administrácia zatiaľ nefunguje.', true);
+            return $this->stranka('Databáza potrebuje aktualizáciu', $obsah, $ja, 503);
+        }
+        if ($stav['chybajuce'] !== []) {
+            $obsah .= Sablony::sprava('Databáza potrebuje aktualizáciu (chýba: ' . implode(', ', $stav['chybajuce']) . ').', true);
+        }
+        if ($stav['zmenene'] !== []) {
+            $obsah .= Sablony::sprava('Už spustená migrácia sa zmenila: ' . implode(', ', $stav['zmenene'])
+                . '. Aktualizácia to neopraví – zmena patrí do novej migrácie, kontaktujte vývojára.', true);
+        } else {
+            $obsah .= '<p>Spustite <code>php app/migruj.php</code> (príkazový riadok) alebo kliknite na tlačidlo (napr. na Websupporte bez príkazového riadku). '
+                . 'Pred aktualizáciou odporúčame zálohu databázy.</p>'
+                . '<form method="post" action="' . Sablony::e($this->cesta) . '?a=migruj">' . Sablony::csrf($this->relacia->csrfToken())
+                . '<button class="hlavne" type="submit">Aktualizovať databázu</button></form>';
+        }
+        return $this->stranka('Databáza potrebuje aktualizáciu', $obsah, $ja, 503);
+    }
+
+    /**
+     * Tlačidlo „Aktualizovať databázu“: rovnaká logika ako app/migruj.php. Do Histórie sa nezapisuje (tá eviduje obsah
+     * s tlačidlom Vrátiť, migrácia sa vrátiť nedá); záznam ostáva v adm_migracie a v logu servera.
+     * @param array<string, mixed> $ja
+     */
+    private function migruj(array $ja): Odpoved
+    {
+        try {
+            $nove = $this->migracie?->spusti() ?? [];
+            error_log('Administrácia Čergovrun: migrácie spustil používateľ ' . (int) $ja['id'] . ': ' . ($nove === [] ? 'žiadne' : implode(', ', $nove)));
+            $this->relacia->nastavSpravu($nove === [] ? 'Databáza je už aktuálna.' : 'Databáza je aktualizovaná (spustené: ' . implode(', ', $nove) . ').');
+        } catch (Throwable $e) {
+            error_log('Administrácia Čergovrun: migrácie zlyhali: ' . $e->getMessage());
+            $this->relacia->nastavSpravu('!Aktualizácia databázy zlyhala: ' . $e->getMessage());
+        }
+        return $this->presmeruj('prehlad');
     }
 
     /**
