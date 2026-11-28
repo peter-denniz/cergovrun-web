@@ -172,7 +172,7 @@ final class SablonaVzhladu
             $o = $odkazy[$i] ?? ['sk' => '', 'en' => '', 'url' => ''];
             $h .= '<div class="riadok"><label>Názov (SK) <input type="text" name="odkaz[' . $i . '][sk]" value="' . $e($o['sk']) . '" maxlength="' . Vzhlad::MAX_NAZOV . '"></label>'
                 . '<label class="en">Názov (EN) <input type="text" name="odkaz[' . $i . '][en]" value="' . $e($o['en']) . '" maxlength="' . Vzhlad::MAX_NAZOV . '"></label>'
-                . '<label>Adresa <input type="url" name="odkaz[' . $i . '][url]" value="' . $e($o['url']) . '" maxlength="' . Vzhlad::MAX_URL . '"></label></div>';
+                . '<label>Adresa <input type="text" name="odkaz[' . $i . '][url]" value="' . $e($o['url']) . '" maxlength="' . Vzhlad::MAX_URL . '"></label></div>';
         }
         return $h . '</fieldset><div class="tlacidla"><button type="submit" name="akcia" value="uloz" class="hlavne">Uložiť a zverejniť pätičku</button>'
             . '<button type="submit" name="akcia" value="reset" class="nebezpecne">Vrátiť pôvodné pätičky zo šablón</button></div></form>';
@@ -197,7 +197,8 @@ final class SablonaVzhladu
 
     /**
      * Model pätičky pre formulár, keď nie je nič uložené: siete ako v statickej pätičke úvodu klubu
-     * (`stranky/klub/uvod.html`, Facebook, Instagram, Strava klub); bez „Pridaj sa“ a ZASRUN. Výstup webu sa tým nemení,
+     * (`stranky/klub/uvod.html`): Facebook, Instagram, Strava klub a odkazy O nás, 2 % dane, Beh hrebeňom, Čergovský umirak
+     * s adresami zo `weby.json`; bez „Pridaj sa“ a ZASRUN. Výstup webu sa tým nemení,
      * kým pätičku nikto neuloží. @return array<string, mixed>
      */
     public static function predvolenaPatika(): array
@@ -207,6 +208,11 @@ final class SablonaVzhladu
                 'facebook' => 'https://www.facebook.com/people/Beh-hrebe%C5%88om-%C4%8Cergova/100051324536911/',
                 'instagram' => 'https://www.instagram.com/beh_hrebenom_cergova/',
                 'strava' => 'https://www.strava.com/clubs/CergovRun',
-            ], 'odkazy' => []];
+            ], 'odkazy' => [
+                ['sk' => 'O nás', 'en' => 'About us', 'url' => 'https://cergovrun.sk/klub/'],
+                ['sk' => '2 % dane', 'en' => '2 % tax', 'url' => 'https://cergovrun.sk/klub/#klub-dane'],
+                ['sk' => 'Beh hrebeňom Čergova', 'en' => 'Ridge Run of Čergov', 'url' => 'https://behhrebenomcergova.cergovrun.sk/'],
+                ['sk' => 'Čergovský umirak', 'en' => '', 'url' => 'https://cergovskyumirak.cergovrun.sk/'],
+            ]];
     }
 }

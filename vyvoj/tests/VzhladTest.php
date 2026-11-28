@@ -12,6 +12,7 @@ use Cergovrun\Admin\Pouzivatelia;
 use Cergovrun\Admin\Poziadavka;
 use Cergovrun\Admin\Prihlasenie;
 use Cergovrun\Admin\Relacia;
+use Cergovrun\Admin\SablonaVzhladu;
 use Cergovrun\Admin\Tokeny;
 use Cergovrun\Admin\VzhladAkcie;
 use Cergovrun\Generator\Subory;
@@ -241,6 +242,37 @@ final class VzhladTest extends DbTestCase
 
         [, $chyby] = Nastavenia::overPatiku(['text_sk' => str_repeat('x', 201)]);
         self::assertStringContainsString('najviac 200', $chyby[0]);
+    }
+
+    public function testOdkazyPatickyPrijmuRelativneCestyAKotvy(): void
+    {
+        $platne = [['sk' => 'Klub', 'url' => '/klub/'], ['sk' => 'Dane', 'url' => 'klub/#klub-dane'], ['sk' => 'Kotva', 'url' => '#preteky'],
+            ['sk' => 'Web', 'url' => 'https://a.sk/x']];
+        [$p, $chyby] = Nastavenia::overPatiku(['odkaz' => $platne]);
+        self::assertSame([], $chyby);
+        self::assertSame(['/klub/', 'klub/#klub-dane', '#preteky', 'https://a.sk/x'], array_column($p['odkazy'], 'url'));
+        self::assertCount(4, Vzhlad::patikaZDat($p)['odkazy'], 'uložený tvar sa načíta späť');
+
+        foreach (['javascript:alert(1)', '//evil.example', '/x:y', 'data:text/html,x', '/a b'] as $zle) {
+            [$p, $chyby] = Nastavenia::overPatiku(['odkaz' => [['sk' => 'X', 'url' => $zle]]]);
+            self::assertNull($p, $zle);
+            self::assertStringContainsString('Odkaz 1: adresa musí začínať http:// alebo https:// alebo byť cesta na webe', implode(' ', $chyby), $zle);
+        }
+        self::assertSame([], Vzhlad::patikaZDat(['text' => ['sk' => 'a'], 'odkazy' => [['sk' => 'X', 'url' => '//evil.example']]])['odkazy'], 'neplatné z uložených dát preč');
+
+        $h = Vzhlad::patika("<footer>\n<div class=\"foot\"></div>\n</footer>", Vzhlad::patikaZDat(['text' => ['sk' => 'a'], 'odkazy' => [['sk' => 'Dane', 'url' => 'klub/#klub-dane']]]), 'sk', []);
+        self::assertStringContainsString('<a href="klub/#klub-dane" rel="noopener">Dane</a>', $h);
+    }
+
+    public function testPredvolenaPatickaZodpovedaStatickejPaticke(): void
+    {
+        $p = Vzhlad::patikaZDat(SablonaVzhladu::predvolenaPatika());
+        self::assertNotNull($p, 'všetky predvolené adresy prejdú validáciou');
+        self::assertSame(['O nás', '2 % dane', 'Beh hrebeňom Čergova', 'Čergovský umirak'], array_column($p['odkazy'], 'sk'));
+        $h = Vzhlad::patika((string) file_get_contents(dirname(__DIR__, 2) . '/stranky/klub/uvod.html'), $p, 'sk', ['klub' => ['adresa' => 'https://cergovrun.sk/']]);
+        self::assertStringContainsString('https://www.instagram.com/beh_hrebenom_cergova/', $h);
+        self::assertStringNotContainsString('zasrun', $h);
+        self::assertStringNotContainsString('Pridaj sa', $h);
     }
 
     public function testNavMenuSkAEnEscapujeAPrepinac(): void

@@ -166,7 +166,7 @@ final class Vzhlad
         }
         $odkazy = [];
         foreach (is_array($data['odkazy'] ?? null) ? $data['odkazy'] : [] as $o) {
-            if (is_array($o) && is_string($o['url'] ?? null) && self::jeUrl($o['url']) && is_string($o['sk'] ?? null) && $o['sk'] !== '') {
+            if (is_array($o) && is_string($o['url'] ?? null) && self::jeAdresaMenu($o['url']) && is_string($o['sk'] ?? null) && $o['sk'] !== '') {
                 $odkazy[] = ['sk' => $o['sk'], 'en' => is_string($o['en'] ?? null) ? $o['en'] : '', 'url' => $o['url']];
             }
         }

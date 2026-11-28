@@ -253,7 +253,7 @@ final class Nastavenia
             $pocet = count($chyby);
             $sk = self::text(is_array($o) ? ($o['sk'] ?? '') : '', Vzhlad::MAX_NAZOV, "Odkaz {$n}: názov", $chyby);
             $en = self::text(is_array($o) ? ($o['en'] ?? '') : '', Vzhlad::MAX_NAZOV, "Odkaz {$n}: anglický názov", $chyby);
-            $url = self::url(is_array($o) ? ($o['url'] ?? '') : '', "Odkaz {$n}", $chyby);
+            $url = self::adresaOdkazu(is_array($o) ? ($o['url'] ?? '') : '', "Odkaz {$n}", $chyby);
             if ($sk === '' && $en === '' && $url === '' && count($chyby) === $pocet) {
                 continue;
             }
@@ -284,6 +284,17 @@ final class Nastavenia
             return mb_substr($t, 0, $max);
         }
         return $t;
+    }
+
+    /** Adresa ďalšieho odkazu v pätičke: ako vlastný odkaz v menu (http/https alebo relatívna cesta). @param list<string> $chyby */
+    private static function adresaOdkazu(mixed $hodnota, string $popis, array &$chyby): string
+    {
+        $u = is_string($hodnota) ? trim($hodnota) : '';
+        if ($u !== '' && !Vzhlad::jeAdresaMenu($u)) {
+            $chyby[] = "{$popis}: adresa musí začínať http:// alebo https:// alebo byť cesta na webe (napr. /klub/); nie javascript: ani iná schéma (najviac " . Vzhlad::MAX_URL . ' znakov).';
+            return '';
+        }
+        return $u;
     }
 
     /** @param list<string> $chyby */
