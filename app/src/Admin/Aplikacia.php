@@ -52,6 +52,7 @@ final class Aplikacia
         private ?PretekyAkcie $preteky = null,
         private ?HistoriaAkcie $historia = null,
         private ?VzhladAkcie $vzhlad = null,
+        private ?VyzvyAkcie $vyzvy = null,
     ) {
         $this->cesta = self::cestaZUrl($adminUrl);
     }
@@ -69,7 +70,8 @@ final class Aplikacia
             ?? ($this->media !== null ? (MediaAkcie::AKCIE[$akcia] ?? null) : null)
             ?? ($this->preteky !== null ? (PretekyAkcie::AKCIE[$akcia] ?? null) : null)
             ?? ($this->historia !== null ? (HistoriaAkcie::AKCIE[$akcia] ?? null) : null)
-            ?? ($this->vzhlad !== null ? (VzhladAkcie::AKCIE[$akcia] ?? null) : null);
+            ?? ($this->vzhlad !== null ? (VzhladAkcie::AKCIE[$akcia] ?? null) : null)
+            ?? ($this->vyzvy !== null ? (VyzvyAkcie::AKCIE[$akcia] ?? null) : null);
         if ($definicia === null) {
             return $this->stranka('Stránka neexistuje', '<p><a href="' . Sablony::e($this->cesta) . '">Späť</a></p>', null, 404);
         }
@@ -108,6 +110,9 @@ final class Aplikacia
         }
         if (isset(VzhladAkcie::AKCIE[$akcia]) && $this->vzhlad !== null && $ja !== null) {
             return $this->vzhlad->spracuj($akcia, $p, $ja);
+        }
+        if (isset(VyzvyAkcie::AKCIE[$akcia]) && $this->vyzvy !== null && $ja !== null) {
+            return $this->vyzvy->spracuj($akcia, $p, $ja);
         }
 
         return match ($akcia) {
@@ -180,6 +185,10 @@ final class Aplikacia
         if ($this->vzhlad !== null && $ja !== null && Roly::smie((string) $ja['rola'], 'vzhlad')) {
             $obsah .= '<div class="karta"><h2>Vzhľad webu</h2><p>Menu každého webu (poradie, názvy SK a EN) a spoločná pätička.</p><p><a class="tlacidlo" href="'
                 . Sablony::e($this->cesta) . '?a=vzhlad">Vzhľad webu</a></p></div>';
+        }
+        if ($this->vyzvy !== null && $ja !== null && Roly::smie((string) $ja['rola'], 'vyzvy_rebricek')) {
+            $obsah .= '<div class="karta"><h2>Výzvy</h2><p>Rebríček Behaj Čergov (skryť, zmazať záznam) a názov a text výzvy na webe.</p><p><a class="tlacidlo" href="'
+                . Sablony::e($this->cesta) . '?a=vyzvy">Výzvy</a></p></div>';
         }
         $obsah .= '</div><p class="male">Ďalšie časti administrácie pribudnú v ďalších krokoch.</p>';
         return $this->stranka('Prehľad', $obsah, $ja);

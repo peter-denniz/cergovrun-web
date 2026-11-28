@@ -12,6 +12,7 @@ use Cergovrun\Obsah\Historia;
 use Cergovrun\Obsah\Nastavenia;
 use Cergovrun\Obsah\Novinky;
 use Cergovrun\Obsah\Preteky;
+use Cergovrun\Obsah\VyzvaSprava;
 use Cergovrun\Obsah\Zverejnenie;
 use Cergovrun\Prostredie;
 use Cergovrun\Zalohy\Zalohy;
@@ -69,6 +70,7 @@ final class Web
             $historia = new HistoriaAkcie(new Historia($db, $teraz), $zverejnenie, $relacia, $cesta, self::zalohy($konfig, $db, $zdroj, $teraz),
                 (int) ($konfig['zaloha_dni'] ?? 30));
             $vzhlad = new VzhladAkcie(new Nastavenia($db, $teraz), $zverejnenie, $zdroj, $relacia, $cesta);
+            $vyzvy = new VyzvyAkcie(new VyzvaSprava($db, $teraz), $zverejnenie, $relacia, $cesta, $teraz);
             $app = new Aplikacia(
                 $pouzivatelia,
                 new Prihlasenie($pouzivatelia, new Blokovanie($db, $teraz), $kluc, $teraz),
@@ -82,6 +84,7 @@ final class Web
                 $preteky,
                 $historia,
                 $vzhlad,
+                $vyzvy,
             );
             $metoda = (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET');
             if ($metoda === 'POST' && $_POST === [] && $_FILES === [] && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {

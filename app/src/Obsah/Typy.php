@@ -31,6 +31,12 @@ final class Typy
      */
     public const NASTAVENIA = 'nastavenia.json';
 
+    /**
+     * Názov a text výzvy Behaj Čergov (krok 8): {nazov, text}. Export ho zapíše len vtedy, keď je výzva v DB aktívna
+     * (`vyz_vyzva.aktivna`); generátor ho nekopíruje do webov, takže bez aktívnej výzvy je výstup nezmenený.
+     */
+    public const VYZVA = 'vyzva.json';
+
     /** Kľúč v adm_nastavenia pre poznámku `_popis` na začiatku trate.json. */
     public const NASTAVENIE_TRATE_POPIS = 'trate._popis';
 }

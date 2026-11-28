@@ -99,6 +99,11 @@ final class Generator
             // Anglická stránka (len PHP generátor, krok 7): jazyk dokumentu a og:locale
             $html = strtr($html, ['<html lang="sk"' => '<html lang="en"', 'content="sk_SK"' => 'content="en_US"']);
         }
+        // Krok 8: názov a text výzvy z DB (len keď je aktívna; bez nej sa nič nemení)
+        $vyzva = $this->vyzva();
+        if ($vyzva !== null) {
+            $html = Vyzva::dopln($html, $vyzva);
+        }
         // Krok 11: menu a pätička z nastavení, prepínač jazyka (len tam, kde je EN verzia). Bez nastavení a bez EN sa
         // nič nemení, takže výstup ostáva bajtovo ako zo zostav.py.
         $nastavenia = $this->nastavenia();
@@ -128,6 +133,23 @@ final class Generator
             $this->nastavenia = is_array($data) ? $data : [];
         }
         return $this->nastavenia;
+    }
+
+    /**
+     * Názov a text aktívnej výzvy z `vyzva.json` v dátach (null = súbor nie je, výzva nie je aktívna).
+     * @return array{nazov:string, text:string}|null
+     */
+    public function vyzva(): ?array
+    {
+        $cesta = $this->zdrojDat . '/' . Typy::VYZVA;
+        if (!is_file($cesta)) {
+            return null;
+        }
+        $data = Py::citajJson($cesta);
+        if (!is_array($data) || !is_string($data['nazov'] ?? null) || !is_string($data['text'] ?? null)) {
+            return null;
+        }
+        return ['nazov' => $data['nazov'], 'text' => $data['text']];
     }
 
     /**
@@ -197,7 +219,7 @@ final class Generator
             $von = Subory::cesta($ciel, (string) self::povinne($conf, 'priecinok'));
             Subory::zmaz($von);
             Subory::kopiruj($this->zdroj . '/spolocne', $von . '/spolocne', ['ram.html']);
-            Subory::kopiruj($this->zdrojDat, $von . '/data', ['README.md', Typy::EN_PRETEKY, Typy::NASTAVENIA]);
+            Subory::kopiruj($this->zdrojDat, $von . '/data', ['README.md', Typy::EN_PRETEKY, Typy::NASTAVENIA, Typy::VYZVA]);
             foreach ($conf['subory'] ?? [] as $p) {
                 Subory::kopiruj(Subory::cesta($this->zdroj, $p), Subory::cesta($von, $p));
             }

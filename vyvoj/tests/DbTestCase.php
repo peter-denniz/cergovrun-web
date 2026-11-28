@@ -50,6 +50,10 @@ abstract class DbTestCase extends TestCase
     {
         $this->db = self::$spojenie;
         $this->db->exec('DELETE FROM adm_historia');
+        // Výzvy (krok 8): rebríček prázdny, výzva späť na východiskový riadok z migrácie 0002
+        $this->db->exec('DELETE FROM vyz_zaznamy');
+        $this->db->exec('DELETE FROM vyz_vyzva');
+        $this->db->exec("INSERT INTO vyz_vyzva (id, nazov, text, aktivna) VALUES (1, '', '', 0)");
         $this->db->exec('DELETE FROM adm_media');
         $this->db->exec('DELETE FROM adm_obsah');
         $this->db->exec('DELETE FROM adm_stranky');

@@ -65,6 +65,17 @@ final class Export
             $this->zapis($nastCesta, json_encode($nastavenia, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
                 | JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR) . "\n");
         }
+        // Názov a text výzvy z DB (krok 8): súbor len keď je výzva aktívna
+        $vyzva = VyzvaSprava::pre($this->db);
+        $vyzvaCesta = rtrim($priecinok, '\\/') . DIRECTORY_SEPARATOR . Typy::VYZVA;
+        if ($vyzva === []) {
+            if (is_file($vyzvaCesta)) {
+                unlink($vyzvaCesta);
+            }
+        } else {
+            $this->zapis($vyzvaCesta, json_encode($vyzva, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+                | JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR) . "\n");
+        }
         return $vysledok;
     }
 
