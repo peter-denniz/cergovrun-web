@@ -25,6 +25,12 @@ final class Typy
      */
     public const EN_PRETEKY = 'preteky.en.json';
 
+    /**
+     * Menu a pätička z „Vzhľadu webu“ (krok 11): {menu: {web: [položky]}, patika: {…}}. Export ho zapíše len vtedy, keď je
+     * niečo nastavené; generátor ho nekopíruje do webov, takže bez nastavení je výstup nezmenený.
+     */
+    public const NASTAVENIA = 'nastavenia.json';
+
     /** Kľúč v adm_nastavenia pre poznámku `_popis` na začiatku trate.json. */
     public const NASTAVENIE_TRATE_POPIS = 'trate._popis';
 }

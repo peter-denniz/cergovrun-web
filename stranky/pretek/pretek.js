@@ -89,7 +89,7 @@ function render(key){
  $("recs").innerHTML=rc(R.recs.m,tx("men","Muži"))+rc(R.recs.z,tx("women","Ženy"));
  $("arch").innerHTML=R.arch.map(a=>`<tr><td class="y">${a[0]}</td><td>${a[1]}</td><td>${a[2]}</td><td>${a[3][0]}<small>${a[3][1]}</small></td><td>${a[4][0]}<small>${a[4][1]}</small></td><td>${a[5]?`<a href="${esc(a[5])}">${tx("results","Výsledky")}</a>`:""}</td></tr>`).join("");
  $("orgs").innerHTML=R.orgs.map(o=>`<div><b>${o[0]}</b><span>${o[1]}</span></div>`).join("")+`<div class="empty">${tx("partners","Miesto pre partnerov")} ${R.dalsi}</div>`;
- $("contact").textContent=KONTAKT?`${tx("contact","Kontakt")}: ${KONTAKT.meno} · ${KONTAKT.telefon}`:"";
+ if($("contact"))$("contact").textContent=KONTAKT?`${tx("contact","Kontakt")}: ${KONTAKT.meno} · ${KONTAKT.telefon}`:"";
 }
 
 function setIdx(i){

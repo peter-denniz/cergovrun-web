@@ -1,0 +1,133 @@
+<?php
+declare(strict_types=1);
+
+namespace Cergovrun\Admin;
+
+use Cergovrun\Generator\Vzhlad;
+
+/** HTML obrazovky Vzhľad webu (krok 11). Všetok text ide cez Sablony::e, každý formulár nesie CSRF token. */
+final class SablonaVzhladu
+{
+    /**
+     * @param array<string, string> $weby kľúč webu => názov
+     * @param list<array{stranka:string, sk:string, en:string}> $riadky
+     * @param list<string> $chybyMenu
+     * @param array<string, mixed> $patika model pätičky (polia ako v Nastavenia::overPatiku)
+     * @param list<string> $chybyPatika
+     * @param list<array{id:int, kedy:string, kto:string, akcia:string, nazov:string}> $historiaMenu
+     * @param list<array{id:int, kedy:string, kto:string, akcia:string, nazov:string}> $historiaPatika
+     */
+    public static function stranka(string $cesta, string $csrf, array $weby, string $web, array $riadky, bool $menuNastavene, array $chybyMenu,
+        string $infoMenu, array $patika, bool $patikaNastavena, array $chybyPatika, array $historiaMenu, array $historiaPatika): string
+    {
+        $e = Sablony::e(...);
+        $vyber = '<nav class="listy" aria-label="Web">';
+        foreach ($weby as $kluc => $nazov) {
+            $vyber .= '<a class="tlacidlo' . ($kluc === $web ? ' hlavne' : '') . '" href="' . $e($cesta) . '?a=vzhlad&amp;web=' . $e($kluc) . '"'
+                . ($kluc === $web ? ' aria-current="page"' : '') . '>' . $e($nazov) . '</a>';
+        }
+        $vyber .= '</nav>';
+
+        return $vyber . '<h2>Menu webu: ' . $e($weby[$web] ?? $web) . '</h2>'
+            . '<p class="male">' . ($menuNastavene ? 'Menu je nastavené tu.' : 'Zatiaľ sa používa menu zo šablóny (tabuľka dole ho ukazuje).')
+            . ' Zmena sa po uložení hneď zverejní na webe. Anglický názov sa použije len na anglickej stránke (Beh hrebeňom), ak je prázdny, vezme sa základný anglický názov.</p>'
+            . self::chyby($chybyMenu) . Sablony::sprava($infoMenu)
+            . self::menu($cesta, $csrf, $web, $riadky)
+            . self::historia($cesta, $csrf, $web, 'Zmeny menu', $historiaMenu)
+            . '<h2>Pätička (spoločná pre všetky tri weby)</h2>'
+            . '<p class="male">' . ($patikaNastavena ? 'Pätička je nastavená tu.' : 'Zatiaľ sa používajú pätičky zo šablón.')
+            . ' Ak vyplníte aspoň jedno pole, nahradí pätičky na všetkých weboch; všetko prázdne = pôvodné pätičky. Adresy musia začínať http:// alebo https://.</p>'
+            . self::chyby($chybyPatika)
+            . self::patika($cesta, $csrf, $web, $patika)
+            . self::historia($cesta, $csrf, $web, 'Zmeny pätičky', $historiaPatika);
+    }
+
+    /** @param list<string> $chyby */
+    private static function chyby(array $chyby): string
+    {
+        if ($chyby === []) {
+            return '';
+        }
+        return '<div class="chyba" role="alert"><ul>' . implode('', array_map(static fn (string $c): string => '<li>' . Sablony::e($c) . '</li>', $chyby)) . '</ul></div>';
+    }
+
+    /** @param list<array{stranka:string, sk:string, en:string}> $riadky */
+    private static function menu(string $cesta, string $csrf, string $web, array $riadky): string
+    {
+        $e = Sablony::e(...);
+        $h = '<form class="editor" method="post" action="' . $e($cesta) . '?a=vzhlad_menu">' . Sablony::csrf($csrf)
+            . '<input type="hidden" name="web" value="' . $e($web) . '">'
+            . '<button type="submit" name="akcia" value="uloz" tabindex="-1" aria-hidden="true" style="position:absolute;left:-9999px">Uložiť</button>';
+        $posledny = count($riadky) - 1;
+        foreach ($riadky as $i => $r) {
+            $moznosti = '<option value="">– vyberte stránku –</option>';
+            foreach (Vzhlad::STRANKY as $kluc => [, , $sk]) {
+                $moznosti .= '<option value="' . $e($kluc) . '"' . ($kluc === $r['stranka'] ? ' selected' : '') . '>' . $e($sk) . '</option>';
+            }
+            $h .= '<div class="riadok">'
+                . '<label>Stránka <select name="polozka[' . $i . '][stranka]">' . $moznosti . '</select></label>'
+                . '<label>Názov (SK) <input type="text" name="polozka[' . $i . '][sk]" value="' . $e($r['sk']) . '" maxlength="' . Vzhlad::MAX_NAZOV . '"></label>'
+                . '<label class="en">Názov (EN) <input type="text" name="polozka[' . $i . '][en]" value="' . $e($r['en']) . '" maxlength="' . Vzhlad::MAX_NAZOV . '"></label>'
+                . '<span class="nastroje">'
+                . '<button type="submit" name="akcia" value="hore:' . $i . '"' . ($i === 0 ? ' disabled' : '') . ' aria-label="Posunúť položku ' . ($i + 1) . ' vyššie">↑</button>'
+                . '<button type="submit" name="akcia" value="dole:' . $i . '"' . ($i === $posledny ? ' disabled' : '') . ' aria-label="Posunúť položku ' . ($i + 1) . ' nižšie">↓</button>'
+                . '<button type="submit" name="akcia" value="odobrat:' . $i . '" class="nebezpecne" aria-label="Odobrať položku ' . ($i + 1) . '">Odobrať</button>'
+                . '</span></div>';
+        }
+        return $h . '<div class="tlacidla"><button type="submit" name="akcia" value="pridat"' . (count($riadky) >= Vzhlad::MAX_POLOZIEK ? ' disabled' : '') . '>+ Pridať položku</button>'
+            . '<button type="submit" name="akcia" value="uloz" class="hlavne">Uložiť a zverejniť menu</button>'
+            . '<button type="submit" name="akcia" value="reset" class="nebezpecne">Vrátiť pôvodné menu zo šablóny</button></div></form>';
+    }
+
+    /** @param array<string, mixed> $p */
+    private static function patika(string $cesta, string $csrf, string $web, array $p): string
+    {
+        $e = Sablony::e(...);
+        $pole = static fn (string $nazov, string $meno, string $hodnota, bool $en = false, string $typ = 'text'): string
+            => '<div class="pole' . ($en ? '" lang="en' : '') . '"><label>' . $e($nazov) . ' <input type="' . $typ . '" name="' . $e($meno) . '" value="' . $e($hodnota)
+                . '" maxlength="' . Vzhlad::MAX_URL . '"></label></div>';
+        $h = '<form class="editor" method="post" action="' . $e($cesta) . '?a=vzhlad_patika">' . Sablony::csrf($csrf)
+            . '<input type="hidden" name="web" value="' . $e($web) . '">'
+            . '<button type="submit" name="akcia" value="uloz" tabindex="-1" aria-hidden="true" style="position:absolute;left:-9999px">Uložiť</button>';
+        foreach (['text' => 'Text pätičky (© …)', 'kontakt' => 'Kontakt', 'adresa' => 'Adresa'] as $k => $nazov) {
+            $h .= '<fieldset><legend>' . $e($nazov) . '</legend><div class="dvojica">' . $pole('Slovensky', $k . '_sk', $p[$k]['sk'])
+                . $pole('Anglicky', $k . '_en', $p[$k]['en'], true) . '</div></fieldset>';
+        }
+        $h .= '<fieldset><legend>Sociálne siete (adresy)</legend>'
+            . $pole('Facebook', 'facebook', $p['siete']['facebook'], false, 'url') . $pole('Instagram', 'instagram', $p['siete']['instagram'], false, 'url')
+            . $pole('Strava', 'strava', $p['siete']['strava'], false, 'url') . '</fieldset><fieldset><legend>Ďalšie odkazy</legend>';
+        $odkazy = array_values($p['odkazy']);
+        for ($i = 0; $i < Vzhlad::MAX_ODKAZOV; $i++) {
+            $o = $odkazy[$i] ?? ['sk' => '', 'en' => '', 'url' => ''];
+            $h .= '<div class="riadok"><label>Názov (SK) <input type="text" name="odkaz[' . $i . '][sk]" value="' . $e($o['sk']) . '" maxlength="' . Vzhlad::MAX_NAZOV . '"></label>'
+                . '<label class="en">Názov (EN) <input type="text" name="odkaz[' . $i . '][en]" value="' . $e($o['en']) . '" maxlength="' . Vzhlad::MAX_NAZOV . '"></label>'
+                . '<label>Adresa <input type="url" name="odkaz[' . $i . '][url]" value="' . $e($o['url']) . '" maxlength="' . Vzhlad::MAX_URL . '"></label></div>';
+        }
+        return $h . '</fieldset><div class="tlacidla"><button type="submit" name="akcia" value="uloz" class="hlavne">Uložiť a zverejniť pätičku</button>'
+            . '<button type="submit" name="akcia" value="reset" class="nebezpecne">Vrátiť pôvodné pätičky zo šablón</button></div></form>';
+    }
+
+    /** @param list<array{id:int, kedy:string, kto:string, akcia:string, nazov:string}> $zaznamy */
+    private static function historia(string $cesta, string $csrf, string $web, string $nadpis, array $zaznamy): string
+    {
+        if ($zaznamy === []) {
+            return '';
+        }
+        $akcie = ['uprava' => 'úprava', 'zrusenie' => 'návrat k šablóne', 'vratenie' => 'vrátenie'];
+        $r = '';
+        foreach ($zaznamy as $z) {
+            $r .= '<tr><td>' . Sablony::e($z['kedy']) . ' UTC</td><td>' . Sablony::e($z['kto']) . '</td><td>' . Sablony::e($akcie[$z['akcia']] ?? $z['akcia'])
+                . '</td><td><form method="post" action="' . Sablony::e($cesta) . '?a=vzhlad_vratit">' . Sablony::csrf($csrf)
+                . '<input type="hidden" name="web" value="' . Sablony::e($web) . '"><input type="hidden" name="id" value="' . $z['id']
+                . '"><button type="submit">Vrátiť stav pred touto zmenou</button></form></td></tr>';
+        }
+        return '<h3>' . Sablony::e($nadpis) . '</h3><table><thead><tr><th>Kedy</th><th>Kto</th><th>Čo</th><th></th></tr></thead><tbody>' . $r . '</tbody></table>';
+    }
+
+    /** Model pätičky pre prázdny formulár. @return array<string, mixed> */
+    public static function prazdnaPatika(): array
+    {
+        return ['text' => ['sk' => '', 'en' => ''], 'kontakt' => ['sk' => '', 'en' => ''], 'adresa' => ['sk' => '', 'en' => ''],
+            'siete' => ['facebook' => '', 'instagram' => '', 'strava' => ''], 'odkazy' => []];
+    }
+}

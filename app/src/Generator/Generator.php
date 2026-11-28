@@ -19,6 +19,8 @@ use Throwable;
 final class Generator
 {
     private readonly string $zdrojDat;
+    /** @var array<string, mixed>|null */
+    private ?array $nastavenia = null;
 
     public function __construct(private readonly string $zdroj, ?string $zdrojDat = null)
     {
@@ -92,8 +94,40 @@ final class Generator
             'skripty' => $skripty,
         ];
         $html = Sablona::dopln($ram, $hodnoty, $weby);
-        // Anglická stránka (len PHP generátor, krok 7): jazyk dokumentu a og:locale; texty menu a pätičky rámu sú krok 11
-        return $en ? strtr($html, ['<html lang="sk"' => '<html lang="en"', 'content="sk_SK"' => 'content="en_US"']) : $html;
+        $jazyk = $en ? 'en' : 'sk';
+        if ($en) {
+            // Anglická stránka (len PHP generátor, krok 7): jazyk dokumentu a og:locale
+            $html = strtr($html, ['<html lang="sk"' => '<html lang="en"', 'content="sk_SK"' => 'content="en_US"']);
+        }
+        // Krok 11: menu a pätička z nastavení, prepínač jazyka (len tam, kde je EN verzia). Bez nastavení a bez EN sa
+        // nič nemení, takže výstup ostáva bajtovo ako zo zostav.py.
+        $nastavenia = $this->nastavenia();
+        $menu = Vzhlad::menuZDat($nastavenia['menu'][$web] ?? null);
+        $prepinac = (string) ($s['prepinac'] ?? '');
+        if ($menu !== null || $en || $prepinac !== '') {
+            $html = Vzhlad::nav($html, $menu ?? ($en ? Vzhlad::predvoleneMenu() : null), $jazyk, $weby, $prepinac);
+        }
+        $patika = Vzhlad::patikaZDat($nastavenia['patika'] ?? null);
+        if ($patika !== null) {
+            $html = Vzhlad::patika($html, $patika, $jazyk, $weby);
+        } elseif ($en) {
+            $html = strtr($html, [Vzhlad::PATIKA_TEXT_SK => Vzhlad::PATIKA_TEXT_EN]);
+        }
+        return $html;
+    }
+
+    /**
+     * Menu a pätička z „Vzhľadu webu“ (`nastavenia.json` v dátach; [] ak ich niet).
+     * @return array<string, mixed>
+     */
+    public function nastavenia(): array
+    {
+        if ($this->nastavenia === null) {
+            $cesta = $this->zdrojDat . '/' . Typy::NASTAVENIA;
+            $data = is_file($cesta) ? Py::citajJson($cesta) : [];
+            $this->nastavenia = is_array($data) ? $data : [];
+        }
+        return $this->nastavenia;
     }
 
     /**
@@ -163,13 +197,19 @@ final class Generator
             $von = Subory::cesta($ciel, (string) self::povinne($conf, 'priecinok'));
             Subory::zmaz($von);
             Subory::kopiruj($this->zdroj . '/spolocne', $von . '/spolocne', ['ram.html']);
-            Subory::kopiruj($this->zdrojDat, $von . '/data', ['README.md', Typy::EN_PRETEKY]);
+            Subory::kopiruj($this->zdrojDat, $von . '/data', ['README.md', Typy::EN_PRETEKY, Typy::NASTAVENIA]);
             foreach ($conf['subory'] ?? [] as $p) {
                 Subory::kopiruj(Subory::cesta($this->zdroj, $p), Subory::cesta($von, $p));
             }
             $stranky = self::povinne($conf, 'stranky');
             if (isset($conf['en']) && $this->maEn($web)) {
-                $stranky[] = ['jazyk' => 'en'] + $conf['en']; // len PHP generátor; zostav.py kľúč `en` ignoruje
+                $stranky[] = ['jazyk' => 'en', 'prepinac' => 'sk'] + $conf['en']; // len PHP generátor; zostav.py kľúč `en` ignoruje
+                foreach ($stranky as $i => $s) {
+                    if (($s['vystup'] ?? '') === 'index.html') {
+                        $stranky[$i]['prepinac'] = 'en'; // slovenská úvodná stránka odkazuje na /en/
+                        break;
+                    }
+                }
             }
             foreach ($stranky as $s) {
                 foreach ($s['css'] ?? [] as $c) {

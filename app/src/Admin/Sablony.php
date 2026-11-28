@@ -45,6 +45,7 @@ final class Sablony
         'galeria' => ['Galéria', 'fotky'],
         'subory' => ['Súbory', 'subory'],
         'preteky' => ['Preteky', 'preteky'],
+        'vzhlad' => ['Vzhľad webu', 'vzhlad'],
         'historia' => ['História', 'historia'],
         'zalohy' => ['Zálohy', 'zalohy'],
         'pouzivatelia' => ['Používatelia', 'pouzivatelia'],

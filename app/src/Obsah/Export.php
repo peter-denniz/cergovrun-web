@@ -54,6 +54,17 @@ final class Export
         } else {
             $this->zapis($enCesta, Formatovac::subor($en, Formatovac::ENTITY));
         }
+        // Menu a pätička z Vzhľadu webu (krok 11): súbor len keď je niečo nastavené
+        $nastavenia = Nastavenia::pre($this->db);
+        $nastCesta = rtrim($priecinok, '\\/') . DIRECTORY_SEPARATOR . Typy::NASTAVENIA;
+        if ($nastavenia === []) {
+            if (is_file($nastCesta)) {
+                unlink($nastCesta);
+            }
+        } else {
+            $this->zapis($nastCesta, json_encode($nastavenia, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+                | JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR) . "\n");
+        }
         return $vysledok;
     }
 
