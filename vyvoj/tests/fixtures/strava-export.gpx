@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx creator="StravaGPX Android" version="1.1" xmlns="http://www.topografix.com/GPX/1/1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd http://www.garmin.com/xmlschemas/GpxExtensions/v3 http://www.garmin.com/xmlschemas/GpxExtensionsv3.xsd http://www.garmin.com/xmlschemas/TrackPointExtension/v1 http://www.garmin.com/xmlschemas/TrackPointExtensionv1.xsd" xmlns:gpxtpx="http://www.garmin.com/xmlschemas/TrackPointExtension/v1" xmlns:gpxx="http://www.garmin.com/xmlschemas/GpxExtensions/v3">
+ <metadata>
+  <time>2026-06-14T06:02:11Z</time>
+  <author><name>Jozef Vymyslený</name><email id="jozef" domain="example.sk"/><link href="https://www.strava.com/athletes/1"><text>Profil</text></link></author>
+  <desc>Ranný beh, Garmin Forerunner</desc>
+  <keywords>beh, súkromné</keywords>
+ </metadata>
+ <wpt lat="49.0412" lon="21.2093"><ele>1084.5</ele><time>2026-06-14T07:31:00Z</time><name>Vrchol Čergova</name><desc>Môj rekord</desc><sym>Summit</sym></wpt>
+ <trk>
+  <name>Čergov rýchlo</name>
+  <cmt>komentár</cmt>
+  <src>Garmin</src>
+  <type>running</type>
+  <trkseg>
+   <trkpt lat="49.0100" lon="21.1900"><ele>520.2</ele><time>2026-06-14T06:02:12Z</time><extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>141</gpxtpx:hr><gpxtpx:cad>82</gpxtpx:cad><gpxtpx:atemp>14</gpxtpx:atemp></gpxtpx:TrackPointExtension></extensions></trkpt>
+   <trkpt lat="49.0150" lon="21.1950"><ele>560.0</ele><time>2026-06-14T06:05:12Z</time><extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>152</gpxtpx:hr><gpxtpx:cad>84</gpxtpx:cad></gpxtpx:TrackPointExtension></extensions></trkpt>
+   <trkpt lat="49.0300" lon="21.2000"><ele>801.7</ele><time>2026-06-14T06:20:30Z</time><extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>163</gpxtpx:hr><gpxtpx:cad>80</gpxtpx:cad></gpxtpx:TrackPointExtension></extensions></trkpt>
+   <trkpt lat="49.0412" lon="21.2093"><ele>1084.5</ele><time>2026-06-14T06:41:00Z</time><extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>171</gpxtpx:hr><gpxtpx:cad>78</gpxtpx:cad></gpxtpx:TrackPointExtension></extensions></trkpt>
+  </trkseg>
+ </trk>
+</gpx>

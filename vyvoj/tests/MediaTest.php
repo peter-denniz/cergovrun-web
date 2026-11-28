@@ -17,6 +17,7 @@ use Cergovrun\Admin\Relacia;
 use Cergovrun\Admin\Tokeny;
 use Cergovrun\Admin\Web;
 use Cergovrun\Generator\Subory;
+use Cergovrun\Media\GpxCistic;
 use Cergovrun\Media\Kniznica;
 use Cergovrun\Media\Limity;
 use Cergovrun\Media\Spracovanie;
@@ -770,7 +771,10 @@ final class MediaTest extends DbTestCase
 
         // po zverejnení sú súbory na webe klubu v media/subory/
         self::assertSame(303, $this->post('zverejnit_web')->status);
-        self::assertSame($gpx, file_get_contents($this->tmp . '/web/cergovrun.sk/media/subory/' . $z['Trať hrebeň']['varianty'][0][2]));
+        $uložené = (string) file_get_contents($this->tmp . '/web/cergovrun.sk/media/subory/' . $z['Trať hrebeň']['varianty'][0][2]);
+        self::assertSame(GpxCistic::vycisti($gpx), $uložené, 'GPX sa ukladá vyčistený (GpxCistic), nie pôvodný');
+        self::assertStringNotContainsString('creator="test"', $uložené);
+        self::assertSame(strlen($uložené), $z['Trať hrebeň']['velkost'], 'veľkosť v knižnici = vyčistený súbor');
         self::assertFileExists($this->tmp . '/web/cergovrun.sk/media/subory/' . $z['Propozície 2026']['varianty'][0][2]);
 
         $this->post('subor_zmazat', ['id' => (string) $z['Trať hrebeň']['id']]);

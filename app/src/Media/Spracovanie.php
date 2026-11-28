@@ -16,7 +16,8 @@ use XMLReader;
  * (kontroluje sa z hlavičky PRED dekódovaním = ochrana pred dekompresnou bombou), otočenie podľa EXIF Orientation,
  * potom nové zakódovanie cez GD do variantov podľa Rozmery::varianty. GD nezapisuje EXIF ani iné metadáta,
  * preto varianty nemajú GPS ani údaje o fotoaparáte. Originál sa neukladá.
- * Súbor na stiahnutie: PDF (finfo + %PDF-) alebo GPX (XML bez DOCTYPE, koreň <gpx>), uloží sa bez úprav.
+ * Súbor na stiahnutie: PDF (finfo + %PDF-) alebo GPX (XML bez DOCTYPE, koreň <gpx>). PDF sa uloží bez úprav, GPX vyčistený
+ * od osobných údajov (GpxCistic: čas, tep, autor, zariadenie).
  * Chyby pre používateľa = DomainException.
  */
 final class Spracovanie
@@ -111,7 +112,7 @@ final class Spracovanie
     }
 
     /**
-     * Overí PDF alebo GPX a skopíruje ho bez úprav do <priečinok>/<nazov>.<prípona>.
+     * Overí PDF alebo GPX a uloží ho (GPX vyčistený od osobných údajov) do <priečinok>/<nazov>.<prípona>.
      * @return array{typ:string, pripona:string, velkost:int, subor:string}
      */
     public function subor(string $vstup, string $priecinok, string $nazov): array
@@ -135,7 +136,15 @@ final class Spracovanie
         }
         $subor = $nazov . '.' . $pripona;
         $docasny = $priecinok . '/.' . $subor . '.' . bin2hex(random_bytes(4)) . '.tmp';
-        if (!copy($vstup, $docasny) || !rename($docasny, $priecinok . '/' . $subor)) {
+        if ($pripona === 'gpx') {
+            // osobné údaje (čas, tep, autor, zariadenie) sa odstránia pred uložením; ukladá sa vyčistená kópia
+            $cisty = GpxCistic::vycisti((string) file_get_contents($vstup), $this->maxBajtovSuboru);
+            $bajty = strlen($cisty);
+            $ok = file_put_contents($docasny, $cisty) === $bajty && rename($docasny, $priecinok . '/' . $subor);
+        } else {
+            $ok = copy($vstup, $docasny) && rename($docasny, $priecinok . '/' . $subor);
+        }
+        if (!$ok) {
             @unlink($docasny);
             throw new RuntimeException('Uloženie súboru zlyhalo');
         }
