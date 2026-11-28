@@ -1,0 +1,351 @@
+<?php
+declare(strict_types=1);
+
+namespace Cergovrun\Admin;
+
+use Closure;
+use DateTimeImmutable;
+use DomainException;
+
+/**
+ * Smerovanie a akcie administrácie (krok 2: prihlásenie, obnova hesla, pozvánky, používatelia).
+ * Každá akcia má v AKCIE povolené metódy a oprávnenie (Roly::OPRAVNENIA); null = verejná.
+ * Každý POST musí mať platný CSRF token. Používateľ sa pri každej požiadavke načíta z DB.
+ */
+final class Aplikacia
+{
+    /** akcia => [povolené metódy, oprávnenie alebo null] */
+    public const AKCIE = [
+        'prehlad' => [['GET'], 'prehlad'],
+        'prihlasenie' => [['GET', 'POST'], null],
+        'odhlasenie' => [['POST'], null],
+        'zabudnute' => [['GET', 'POST'], null],
+        'obnova' => [['GET', 'POST'], null],
+        'pozvanka' => [['GET', 'POST'], null],
+        'pouzivatelia' => [['GET'], 'pouzivatelia'],
+        'pozvat' => [['POST'], 'pouzivatelia'],
+        'rola' => [['POST'], 'pouzivatelia'],
+        'blokovat' => [['POST'], 'pouzivatelia'],
+    ];
+
+    /** Nový odkaz na obnovu hesla najskôr po 5 minútach (ochrana pred zahltením schránky). */
+    public const ZNOVA_OBNOVA_S = 300;
+
+    private const NEPLATNY_ODKAZ = 'Odkaz je neplatný, už bol použitý alebo vypršal (platí 1 hodinu).';
+
+    private string $cesta;
+
+    /**
+     * @param string $adminUrl absolútna adresa administrácie pre odkazy v e-mailoch, napr. https://cergovrun.sk/admin/
+     * @param Closure(): DateTimeImmutable $teraz
+     */
+    public function __construct(
+        private Pouzivatelia $pouzivatelia,
+        private Prihlasenie $prihlasenie,
+        private Tokeny $tokeny,
+        private Relacia $relacia,
+        private Posta $posta,
+        private string $adminUrl,
+        private Closure $teraz,
+    ) {
+        $this->cesta = self::cestaZUrl($adminUrl);
+    }
+
+    public static function cestaZUrl(string $adminUrl): string
+    {
+        $cesta = (string) (parse_url($adminUrl, PHP_URL_PATH) ?: '/');
+        return str_ends_with($cesta, '/') ? $cesta : $cesta . '/';
+    }
+
+    public function spracuj(Poziadavka $p): Odpoved
+    {
+        $akcia = $p->akcia() === '' ? 'prehlad' : $p->akcia();
+        if (!isset(self::AKCIE[$akcia])) {
+            return $this->stranka('Stránka neexistuje', '<p><a href="' . Sablony::e($this->cesta) . '">Späť</a></p>', null, 404);
+        }
+        [$metody, $opravnenie] = self::AKCIE[$akcia];
+        if (!in_array($p->metoda, $metody, true)) {
+            $o = $this->stranka('Nepovolená metóda', '', null, 405);
+            $o->hlavicky['Allow'] = implode(', ', $metody);
+            return $o;
+        }
+        if ($p->metoda === 'POST' && !$this->relacia->overCsrf($p->post['csrf'] ?? null)) {
+            return $this->stranka('Formulár vypršal', '<p>Platnosť formulára vypršala. <a href="' . Sablony::e($this->cesta)
+                . '?a=' . Sablony::e($akcia === 'odhlasenie' ? 'prihlasenie' : $akcia) . '">Skúste to znova.</a></p>', null, 403);
+        }
+
+        $ja = $this->aktualny();
+        if ($opravnenie !== null) {
+            if ($ja === null) {
+                return $this->presmeruj('prihlasenie');
+            }
+            if (!Roly::smie((string) $ja['rola'], $opravnenie)) {
+                return $this->stranka('Prístup zamietnutý', '<p>Na túto časť nemáte oprávnenie.</p>', $ja, 403);
+            }
+        }
+
+        return match ($akcia) {
+            'prehlad' => $this->prehlad($ja),
+            'prihlasenie' => $this->prihlasenie($p, $ja),
+            'odhlasenie' => $this->odhlasenie(),
+            'zabudnute' => $this->zabudnute($p),
+            'obnova' => $this->noveHeslo($p, 'obnova'),
+            'pozvanka' => $this->noveHeslo($p, 'pozvanka'),
+            'pouzivatelia' => $this->zoznamPouzivatelov($ja),
+            'pozvat' => $this->pozvat($p, $ja),
+            'rola' => $this->zmenRolu($p, $ja),
+            'blokovat' => $this->blokovat($p, $ja),
+        };
+    }
+
+    /**
+     * Prihlásený používateľ z DB. Zmazaný, zablokovaný, bez hesla alebo so zmenenou verziou relácie = odhlásenie.
+     * @return array<string, mixed>|null
+     */
+    private function aktualny(): ?array
+    {
+        $s = $this->relacia->prihlaseny();
+        if ($s === null) {
+            return null;
+        }
+        $p = $this->pouzivatelia->najdi($s['id']);
+        if ($p === null || (int) $p['zablokovany'] === 1 || $p['heslo_hash'] === null
+            || (int) $p['relacia_verzia'] !== $s['verzia']) {
+            $this->relacia->odhlas();
+            $this->relacia->nastavSpravu('Boli ste odhlásený. Prihláste sa znova.');
+            return null;
+        }
+        return $p;
+    }
+
+    /** @param array<string, mixed>|null $ja */
+    private function prehlad(?array $ja): Odpoved
+    {
+        $obsah = Sablony::sprava($this->relacia->vezmiSpravu())
+            . '<p>Ste prihlásený do administrácie webu Čergovrun. Ďalšie časti (Novinky, Fotky, Stránky) pribudnú.</p>';
+        return $this->stranka('Prehľad', $obsah, $ja);
+    }
+
+    /** @param array<string, mixed>|null $ja */
+    private function prihlasenie(Poziadavka $p, ?array $ja): Odpoved
+    {
+        if ($ja !== null) {
+            return $this->presmeruj('prehlad');
+        }
+        if ($p->metoda === 'GET') {
+            return $this->formPrihlasenia(Sablony::sprava($this->relacia->vezmiSpravu()));
+        }
+        $email = $p->post('email');
+        $v = $this->prihlasenie->prihlas($email, $p->post('heslo'), $p->ip);
+        return match ($v->stav) {
+            StavPrihlasenia::Ok => $this->poPrihlaseni($v->pouzivatel ?? []),
+            StavPrihlasenia::Zle => $this->formPrihlasenia(Sablony::sprava('Nesprávny e-mail alebo heslo.', true), $email, 200),
+            StavPrihlasenia::Blokovane => $this->formPrihlasenia(Sablony::sprava(
+                'Príliš veľa neúspešných pokusov. Prihlásenie je zablokované na 15 minút.',
+                true
+            ), $email, 429),
+            StavPrihlasenia::ZablokovanyUcet => $this->formPrihlasenia(Sablony::sprava(
+                'Účet je zablokovaný. Obráťte sa na hlavného admina.',
+                true
+            ), $email, 403),
+        };
+    }
+
+    /** @param array<string, mixed> $pouzivatel */
+    private function poPrihlaseni(array $pouzivatel): Odpoved
+    {
+        $this->relacia->prihlas($pouzivatel);
+        return $this->presmeruj('prehlad');
+    }
+
+    private function formPrihlasenia(string $sprava, string $email = '', int $status = 200): Odpoved
+    {
+        return $this->stranka('Prihlásenie', $sprava . Sablony::formPrihlasenie($this->cesta, $this->relacia->csrfToken(), $email), null, $status);
+    }
+
+    private function odhlasenie(): Odpoved
+    {
+        $this->relacia->odhlas();
+        $this->relacia->nastavSpravu('Boli ste odhlásený.');
+        return $this->presmeruj('prihlasenie');
+    }
+
+    private function zabudnute(Poziadavka $p): Odpoved
+    {
+        if ($p->metoda === 'GET') {
+            return $this->stranka('Zabudnuté heslo', Sablony::formZabudnute($this->cesta, $this->relacia->csrfToken()));
+        }
+        $this->posliObnovu($p->post('email'));
+        // Rovnaká odpoveď bez ohľadu na to, či e-mail existuje.
+        return $this->stranka('Zabudnuté heslo', Sablony::sprava(
+            'Ak je e-mail zaregistrovaný, poslali sme naň odkaz na nastavenie nového hesla. Odkaz platí 1 hodinu.'
+        ) . '<p><a href="' . Sablony::e($this->cesta) . '?a=prihlasenie">Späť na prihlásenie</a></p>');
+    }
+
+    private function posliObnovu(string $email): void
+    {
+        $u = $email === '' ? null : $this->pouzivatelia->najdiPodlaEmailu($email);
+        if ($u === null || (int) $u['zablokovany'] === 1 || $u['heslo_hash'] === null) {
+            return;
+        }
+        $posledny = $this->tokeny->poslednyVydany((int) $u['id'], 'obnova');
+        if ($posledny !== null && ($this->teraz)()->getTimestamp() - $posledny->getTimestamp() < self::ZNOVA_OBNOVA_S) {
+            return;
+        }
+        $token = $this->tokeny->vydaj((int) $u['id'], 'obnova');
+        $this->posta->posli((string) $u['email'], 'Čergovrun: nové heslo do administrácie',
+            "Dobrý deň,\n\nniekto (pravdepodobne vy) požiadal o nové heslo do administrácie webu Čergovrun.\n"
+            . "Nové heslo si nastavíte na tomto odkaze (platí 1 hodinu, použiť sa dá raz):\n"
+            . $this->odkaz('obnova', $token) . "\n\nAk ste o nové heslo nežiadali, e-mail ignorujte, heslo ostáva bez zmeny.\n");
+    }
+
+    /** Spoločný formulár pre obnovu hesla aj prijatie pozvánky. */
+    private function noveHeslo(Poziadavka $p, string $typ): Odpoved
+    {
+        $titul = $typ === 'pozvanka' ? 'Prijatie pozvánky' : 'Nové heslo';
+        $token = $p->metoda === 'GET' ? $p->get('t') : $p->post('t');
+        $id = $this->tokeny->over($token, $typ);
+        $u = $id === null ? null : $this->pouzivatelia->najdi($id);
+        if ($u === null || (int) $u['zablokovany'] === 1) {
+            return $this->stranka($titul, Sablony::sprava(self::NEPLATNY_ODKAZ, true) . '<p><a href="'
+                . Sablony::e($this->cesta) . '?a=' . ($typ === 'pozvanka' ? 'prihlasenie' : 'zabudnute') . '">Pokračovať</a></p>', null, 410);
+        }
+        $form = fn (string $sprava = ''): Odpoved => $this->stranka($titul, $sprava
+            . Sablony::formNoveHeslo($this->cesta, $this->relacia->csrfToken(), $typ, $token, (string) $u['email']));
+        if ($p->metoda === 'GET') {
+            return $form();
+        }
+        $chyba = Hesla::chyba($p->post('heslo'), $p->post('heslo2'));
+        if ($chyba !== null) {
+            return $form(Sablony::sprava($chyba, true));
+        }
+        if ($this->tokeny->pouzi($token, $typ) !== $id) {
+            return $this->stranka($titul, Sablony::sprava(self::NEPLATNY_ODKAZ, true), null, 410);
+        }
+        $this->pouzivatelia->nastavHeslo($id, Hesla::hash($p->post('heslo')));
+        $this->tokeny->zrus($id);
+        $this->prihlasenie->odblokujEmail((string) $u['email']);
+        $this->relacia->odhlas();
+        $this->relacia->nastavSpravu('Heslo je nastavené. Prihláste sa.');
+        return $this->presmeruj('prihlasenie');
+    }
+
+    /** @param array<string, mixed> $ja */
+    private function zoznamPouzivatelov(array $ja): Odpoved
+    {
+        $sprava = $this->relacia->vezmiSpravu();
+        $chyba = $sprava !== null && str_starts_with($sprava, '!');
+        $obsah = Sablony::sprava($chyba ? substr($sprava, 1) : $sprava, $chyba)
+            . Sablony::pouzivatelia($this->cesta, $this->relacia->csrfToken(), $this->pouzivatelia->zoznam(), $ja);
+        return $this->stranka('Používatelia', $obsah, $ja);
+    }
+
+    /** @param array<string, mixed> $ja */
+    private function pozvat(Poziadavka $p, array $ja): Odpoved
+    {
+        $rola = $p->post('rola');
+        try {
+            $u = $this->pouzivatelia->najdiPodlaEmailu($p->post('email'));
+            if ($u !== null && $u['heslo_hash'] !== null) {
+                throw new DomainException('Používateľ s týmto e-mailom už existuje.');
+            }
+            if ($u === null) {
+                $id = $this->pouzivatelia->vytvor($p->post('email'), $p->post('meno'), $rola);
+                $u = $this->pouzivatelia->najdi($id);
+            }
+            $token = $this->tokeny->vydaj((int) $u['id'], 'pozvanka');
+            $kto = (string) ($ja['meno'] !== '' ? $ja['meno'] : $ja['email']);
+            $this->posta->posli((string) $u['email'], 'Čergovrun: pozvánka do administrácie webu',
+                "Dobrý deň,\n\n{$kto} vás pozval do administrácie webu Čergovrun (rola: "
+                . (Roly::NAZOV[$u['rola']] ?? $u['rola']) . ").\n"
+                . "Heslo si nastavíte na tomto odkaze (platí 1 hodinu, použiť sa dá raz):\n"
+                . $this->odkaz('pozvanka', $token) . "\n\nAk odkaz vyprší, požiadajte o novú pozvánku.\n");
+            $this->relacia->nastavSpravu('Pozvánka odoslaná na ' . $u['email'] . '.');
+        } catch (DomainException $e) {
+            $this->relacia->nastavSpravu('!' . $e->getMessage());
+        }
+        return $this->presmeruj('pouzivatelia');
+    }
+
+    /** @param array<string, mixed> $ja */
+    private function zmenRolu(Poziadavka $p, array $ja): Odpoved
+    {
+        try {
+            $ciel = $this->cielovy($p, $ja);
+            $rola = $p->post('rola');
+            if (!Roly::jePlatna($rola)) {
+                throw new DomainException('Neplatná rola.');
+            }
+            if ($ciel['rola'] === 'hlavny_admin' && $rola !== 'hlavny_admin') {
+                $this->overNiePoslednyHlavny($ciel);
+            }
+            $this->pouzivatelia->zmenRolu((int) $ciel['id'], $rola);
+            $this->relacia->nastavSpravu('Rola používateľa ' . $ciel['email'] . ' je zmenená.');
+        } catch (DomainException $e) {
+            $this->relacia->nastavSpravu('!' . $e->getMessage());
+        }
+        return $this->presmeruj('pouzivatelia');
+    }
+
+    /** @param array<string, mixed> $ja */
+    private function blokovat(Poziadavka $p, array $ja): Odpoved
+    {
+        try {
+            $ciel = $this->cielovy($p, $ja);
+            $zablokovat = $p->post('zablokovat') === '1';
+            if ($zablokovat && $ciel['rola'] === 'hlavny_admin') {
+                $this->overNiePoslednyHlavny($ciel);
+            }
+            $this->pouzivatelia->nastavZablokovanie((int) $ciel['id'], $zablokovat);
+            if ($zablokovat) {
+                $this->tokeny->zrus((int) $ciel['id']);
+            }
+            $this->relacia->nastavSpravu('Používateľ ' . $ciel['email'] . ($zablokovat ? ' je zablokovaný.' : ' je odblokovaný.'));
+        } catch (DomainException $e) {
+            $this->relacia->nastavSpravu('!' . $e->getMessage());
+        }
+        return $this->presmeruj('pouzivatelia');
+    }
+
+    /**
+     * @param array<string, mixed> $ja
+     * @return array<string, mixed>
+     */
+    private function cielovy(Poziadavka $p, array $ja): array
+    {
+        $id = filter_var($p->post('id'), FILTER_VALIDATE_INT);
+        $ciel = $id === false ? null : $this->pouzivatelia->najdi($id);
+        if ($ciel === null) {
+            throw new DomainException('Používateľ neexistuje.');
+        }
+        if ((int) $ciel['id'] === (int) $ja['id']) {
+            throw new DomainException('Vlastný účet takto meniť nemôžete.');
+        }
+        return $ciel;
+    }
+
+    /** @param array<string, mixed> $ciel */
+    private function overNiePoslednyHlavny(array $ciel): void
+    {
+        $aktivny = (int) $ciel['zablokovany'] === 0 && $ciel['heslo_hash'] !== null;
+        if ($aktivny && $this->pouzivatelia->pocetAktivnychHlavnych() <= 1) {
+            throw new DomainException('Musí ostať aspoň jeden hlavný admin.');
+        }
+    }
+
+    private function odkaz(string $akcia, string $token): string
+    {
+        return rtrim($this->adminUrl, '/') . '/?a=' . $akcia . '&t=' . $token;
+    }
+
+    private function presmeruj(string $akcia): Odpoved
+    {
+        return Odpoved::presmeruj($this->cesta . ($akcia === 'prehlad' ? '' : '?a=' . $akcia));
+    }
+
+    /** @param array<string, mixed>|null $ja */
+    private function stranka(string $titul, string $obsah, ?array $ja = null, int $status = 200): Odpoved
+    {
+        return new Odpoved($status, Sablony::stranka($titul, $obsah, $this->cesta, $this->relacia->csrfToken(), $ja));
+    }
+}

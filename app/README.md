@@ -43,12 +43,38 @@ Spustiť MySQL (beží, kým sa okno nezavrie; vypnutie `Ctrl+C` alebo `& "$t\my
 Prvé spustenie: závislosti a lokálna DB:
 ```powershell
 & "$t\php\php.exe" "$t\composer\composer.phar" install -d vyvoj
-& "$t\mysql\bin\mysql.exe" -h 127.0.0.1 -P 3307 -u root -e "CREATE DATABASE IF NOT EXISTS cergovrun_lokal CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+& "$t\mysql\bin\mysql.exe" -h 127.0.0.1 -P 3307 -u root -e "CREATE DATABASE IF NOT EXISTS cergovrun_lokal_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
 ```
-Skopíruj `config/config.example.php` na `config/config.php` (port 3307, DB `cergovrun_lokal`, používateľ `root`, prázdne heslo), potom:
+Skopíruj `config/config.example.php` na `config/config.php` (port 3307, DB `cergovrun_lokal_test`, používateľ `root`, prázdne heslo), potom:
 ```powershell
 & "$t\php\php.exe" app\migruj.php
 ```
+V `config/config.php` doplň aj `admin_url` = `'http://127.0.0.1:8080/admin/'` a `admin_hmac_kluc`
+(64 hex znakov: `& "$t\php\php.exe" -r "echo bin2hex(random_bytes(32));"`).
+
+### Lokálne prihlásenie do administrácie (krok 2)
+Prvý hlavný admin (heslo sa opýta; prázdne alebo `--vygeneruj` = vygeneruje sa a vypíše len do konzoly):
+```powershell
+& "$t\php\php.exe" app\vytvor-admina.php admin@cergovrun.test "Meno"
+```
+Server (smerovač pustí len `/admin/`, nie `config/` ani `app/`), potom otvor `http://127.0.0.1:8080/admin/`:
+```powershell
+& "$t\php\php.exe" -S 127.0.0.1:8080 vyvoj\lokalny-server.php
+```
+E-maily (pozvánky, obnova hesla) sa lokálne len zapisujú do `vyvoj\posta\posta.txt` (v `.gitignore`, obsahuje platné
+odkazy). Vyskúšať: prihlásenie, 5× zlé heslo (blokovanie 15 min), Používatelia → pozvať redaktora, odkaz z `posta.txt`,
+prihlásenie redaktora (Používatelia = 403), Zabudnuté heslo.
+
+| Súbor | Čo |
+|---|---|
+| `admin/index.php` | tenký vstup vo webroote; `app/` inde: premenná prostredia `CERGOVRUN_APP` |
+| `app/src/Admin/Web.php` | konfigurácia, relácia PHP (HttpOnly, SameSite=Lax, Secure pri https, strict mode), odoslanie odpovede |
+| `app/src/Admin/Aplikacia.php` | akcie (tabuľka `AKCIE`: metódy + oprávnenie), CSRF na každý POST, používateľ z DB pri každej požiadavke |
+| `app/src/Admin/Roly.php` | roly a oprávnenia (`OPRAVNENIA`; ďalšie kroky sem pridajú svoje) |
+| `Prihlasenie.php`, `Blokovanie.php` | heslo + blokovanie 15 min po 5 zlých pokusoch (e-mail aj HMAC odtlačok IP) |
+| `Tokeny.php` | pozvánky a obnova hesla: v DB len SHA-256, 1 h, jednorazové |
+| `Relacia.php`, `Hesla.php`, `Posta.php`, `SuborovaPosta.php`, `Sablony.php` | relácia + CSRF, Argon2id, e-maily, HTML |
+
 Testy (DB `cergovrun_test` sa pri každom teste **zmaže a vytvorí nanovo**; iné nastavenie v kópii `vyvoj\phpunit.xml`):
 ```powershell
 & "$t\php\php.exe" vyvoj\vendor\bin\phpunit -c vyvoj

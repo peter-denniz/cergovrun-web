@@ -6,3 +6,4 @@ config/config.php
 vendor/
 .phpunit.cache/
 phpunit.xml
+vyvoj/posta/

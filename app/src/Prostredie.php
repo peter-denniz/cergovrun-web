@@ -15,6 +15,12 @@ final class Prostredie
     /** Rozšírenia, ktoré potrebuje administrácia a API Výziev na serveri. */
     public const WEB = ['pdo_mysql', 'mbstring', 'sodium'];
 
+    /**
+     * Administrácia (admin/index.php) sodium nepotrebuje: heslá sú password_hash, odtlačky hash_hmac.
+     * Vďaka tomu ide lokálne aj bez php_sodium.dll (blokuje ho Smart App Control). API Výziev ostáva na WEB.
+     */
+    public const ADMIN = ['pdo_mysql', 'mbstring'];
+
     /** @param list<string> $rozsirenia */
     public static function over(array $rozsirenia = self::WEB): void
     {
