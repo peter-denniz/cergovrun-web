@@ -306,6 +306,20 @@ final class PretekyTest extends DbTestCase
 
     // ---------------------------------------------------------------- ukladanie a zverejnenie
 
+    public function testGpxZKniznicejeVyberAOmylNepresvedcuje(): void
+    {
+        $this->prihlas();
+        $r = $this->riadok('hreben');
+        $e = $this->get('pretek', ['id' => (string) $r['id']]);
+        self::assertStringContainsString('<select id="f-gpx_subor" name="gpx_subor">', $e->telo);
+        self::assertStringNotContainsString('<datalist', $e->telo);
+        // súbor mimo knižnice sa ignoruje, platí textové pole
+        $o = $this->post('pretek_uloz', $this->formularPreteku('hreben', ['gpx_subor' => 'media/subory/cudzi.gpx', 'gpx' => '']));
+        self::assertSame(303, $o->status, $o->telo);
+        $koncept = json_decode((string) $this->riadok('hreben')['koncept'], true);
+        self::assertSame('', $koncept['gpx'] ?? '');
+    }
+
     public function testUlozenieJeKonceptAWebSaZmeniAzPoZverejneni(): void
     {
         $this->prihlas();

@@ -75,12 +75,15 @@ final class SablonaPreteku
         $html .= self::pole('datum', 'Dátum posledného ročníka', $m['sk']['datum'] ?? '', null, $chyby, 'date', true);
         $html .= self::pole('itra', 'ITRA body (prázdne = žiadne)', $m['sk']['itra'] ?? '', null, $chyby, 'text');
         $html .= self::pole('registracia', 'Registrácia (adresa)', $m['sk']['registracia'] ?? '', null, $chyby, 'url');
-        $moznosti = '';
+        $aktGpx = (string) ($m['sk']['gpx'] ?? '');
+        $moznosti = '<option value="">— vlastná adresa (pole nižšie) —</option>';
         foreach ($gpx as $c => $popis) {
-            $moznosti .= '<option value="' . Sablony::e($c) . '">' . Sablony::e($popis) . '</option>';
+            $moznosti .= '<option value="' . Sablony::e($c) . '"' . ($c === $aktGpx ? ' selected' : '') . '>'
+                . Sablony::e($popis) . ' (' . Sablony::e($c) . ')</option>';
         }
-        $html .= self::pole('gpx', 'GPX trate (adresa alebo súbor z knižnice)', $m['sk']['gpx'] ?? '', null, $chyby, 'text', false, 'gpx-subory');
-        $html .= '<datalist id="gpx-subory">' . $moznosti . '</datalist>';
+        $html .= '<div class="pole"><label for="f-gpx_subor">GPX trate: súbor z knižnice</label>'
+            . '<select id="f-gpx_subor" name="gpx_subor">' . $moznosti . '</select></div>';
+        $html .= self::pole('gpx', 'alebo adresa GPX (použije sa, keď nie je vybraný súbor)', $aktGpx, null, $chyby, 'text');
         $html .= '<p class="male">GPX nahráte v časti <a href="' . Sablony::e($cesta) . '?a=subory">Súbory</a>, potom ho vyberte zo zoznamu.'
             . ' Trať na mape (trate.json) sa z GPX zatiaľ negeneruje.</p>';
         if ($trasy !== []) {

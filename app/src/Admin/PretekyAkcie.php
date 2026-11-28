@@ -233,7 +233,12 @@ final class PretekyAkcie
         }
         $en = $this->maEn($pretek['kluc']);
         $verzia = (int) $p->post('verzia');
-        [$data, $dataEn, $model, $chyby] = Pretek::zFormulara($p->post, $pretek['data'], $en, $this->gpxSubory(), $this->preteky->trasy());
+        $form = $p->post;
+        $subor = $form['gpx_subor'] ?? '';
+        if (is_string($subor) && $subor !== '' && array_key_exists($subor, $this->gpxSubory())) {
+            $form['gpx'] = $subor; // výber z knižnice má prednosť pred textovým poľom
+        }
+        [$data, $dataEn, $model, $chyby] = Pretek::zFormulara($form, $pretek['data'], $en, $this->gpxSubory(), $this->preteky->trasy());
         $pretek['verzia'] = $verzia; // formulár ostane na verzii, ktorú používateľ otvoril
         if ($data === null) {
             return $this->formular($ja, self::orez($model), $chyby, $pretek, $en, '', [], 422);
