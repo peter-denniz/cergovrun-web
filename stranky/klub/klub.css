@@ -28,6 +28,9 @@ nav a:hover,nav a[aria-current="page"]{color:var(--ink)}
 .hero{margin-top:clamp(40px,8vh,96px);padding:clamp(28px,4vw,52px) clamp(18px,3vw,40px);display:flex;flex-direction:column;gap:22px;background:rgb(24 32 25 / .25);-webkit-backdrop-filter:blur(1px);backdrop-filter:blur(1px);border:1px solid rgb(235 234 224 / .07);border-radius:4px}
 .hero h1{font-size:clamp(52px,8.5vw,124px);line-height:.92;letter-spacing:-.02em;max-width:10ch}
 .hero h1 em{font-style:normal;color:var(--lime)}
+/* nadpis = značka z hlavičky („Č“ergovRUN), len väčšia */
+.hero h1.znacka{font-family:var(--body);font-weight:600;font-size:clamp(44px,8.5vw,124px);letter-spacing:0;max-width:none;white-space:nowrap}
+.hero h1.znacka .run{color:var(--lime)}
 .hero .sar{font:italic 300 clamp(20px,2.2vw,30px)/1 var(--display);color:var(--mute);margin-top:-8px}
 .hero p{max-width:46ch;color:var(--mute);font-size:15px;margin:0}
 .nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);margin-top:clamp(20px,4vh,40px)}
