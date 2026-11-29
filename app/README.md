@@ -33,7 +33,7 @@ powershell -ExecutionPolicy Bypass -File vyvoj\spusti-lokalne.ps1
 ```
 Testovací účet (heslo sa vypíše len do konzoly, nikam ho nekopírovať do repa ani chatu):
 ```powershell
-& "$env:USERPROFILE\Documents\Claude Projects\Simulácie a kalkulácie\tools\php\php.exe" app\vytvor-admina.php test@cergovrun.test "Test" --vygeneruj
+& ..\tools\php\php.exe app\vytvor-admina.php test@cergovrun.test "Test" --vygeneruj
 ```
 Otvor `http://127.0.0.1:8080/admin/` (zverejnený web: `http://127.0.0.1:8080/web/`) a vyskúšaj:
 1. **Novinky:** nový článok → Náhľad → Zverejniť; článok je na `web/cergovrun.sk/novinky/`. „Zverejniť web znova“ vygeneruje všetko.
@@ -53,7 +53,9 @@ pripojené. Overené v prehliadači 28. 11. 2026 (orchestrátor): všetky obrazo
 web `vyzvy/` bez chýb v konzole.
 
 ## Lokálne prostredie (Windows, prenosné, bez inštalácie)
-Nástroje sú v `Claude Projects\Simulácie a kalkulácie\tools\` (nie sú na PATH):
+Nástroje sú v priečinku `tools\` vedľa repa, teda `WEB Čergovrun\tools\` (nie sú v gite ani na PATH; od 29. 11. 2026,
+predtým `Simulácie a kalkulácie\tools\`). Na iný počítač stačí skopírovať celý `WEB Čergovrun` pri zastavenej MySQL;
+`vyvoj\spusti-lokalne.ps1` si cesty v `my.ini` prepíše sám:
 `php\php.exe` (PHP 8.3.37 NTS), `composer\composer.phar` (2.11.3), `mysql\` (MySQL 8.4.13, `my.ini`: 127.0.0.1:3307,
 dáta v `mysql\data`, root bez hesla len lokálne).
 
@@ -62,7 +64,7 @@ MySQL 8.4 je podpísaná Oraclom. Websupport ponúka obe, SQL píšeme pre obe.
 
 V PowerShelli (z priečinka repa):
 ```powershell
-$t = "$env:USERPROFILE\Documents\Claude Projects\Simulácie a kalkulácie\tools"
+$t = (Resolve-Path ..\tools).Path
 ```
 Spustiť MySQL (beží, kým sa okno nezavrie; vypnutie `Ctrl+C` alebo `& "$t\mysql\bin\mysqladmin.exe" -h 127.0.0.1 -P 3307 -u root shutdown`):
 ```powershell

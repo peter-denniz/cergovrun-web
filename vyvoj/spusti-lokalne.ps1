@@ -4,7 +4,14 @@
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
 Set-Location $repo
-$t = Join-Path $env:USERPROFILE 'Documents\Claude Projects\Simulácie a kalkulácie\tools'
+# Nástroje (php, mysql, composer) sú v priečinku tools vedľa repa: WEB Čergovrun\tools.
+# Projekt sa tak dá skopírovať na iný počítač ako jeden priečinok, cesta nemusí byť rovnaká.
+$t = Join-Path (Split-Path -Parent $repo) 'tools'
+if (-not (Test-Path (Join-Path $t 'php\php.exe'))) {
+    $stara = Join-Path $env:USERPROFILE 'Documents\Claude Projects\Simulácie a kalkulácie\tools'
+    if (Test-Path (Join-Path $stara 'php\php.exe')) { $t = $stara }
+    else { Write-Host "Chýbajú nástroje: čakám php, mysql a composer v $t"; exit 1 }
+}
 $php = Join-Path $t 'php\php.exe'
 $mysql = Join-Path $t 'mysql\bin\mysql.exe'
 
@@ -21,6 +28,14 @@ function Test-Port3307 {
 if (-not (Test-Port3307)) {
     Write-Host 'Spúšťam MySQL v novom okne...'
     $ini = Join-Path $t 'mysql\my.ini'
+    # basedir a datadir podľa aktuálneho umiestnenia (po skopírovaní na iný počítač alebo do iného priečinka)
+    $zaklad = (Join-Path $t 'mysql') -replace '\\', '/'
+    # MySQL číta my.ini v systémovej kódovej stránke (ANSI), nie v UTF-8
+    $ansi = [Text.Encoding]::Default
+    $obsah = [IO.File]::ReadAllLines($ini, $ansi) `
+        -replace '^basedir=.*', "basedir=$zaklad" `
+        -replace '^datadir=.*', "datadir=$zaklad/data"
+    [IO.File]::WriteAllLines($ini, $obsah, $ansi)
     Start-Process -FilePath (Join-Path $t 'mysql\bin\mysqld.exe') -ArgumentList "`"--defaults-file=$ini`"", '--console'
     for ($i = 0; $i -lt 30 -and -not (Test-Port3307); $i++) { Start-Sleep -Seconds 1 }
     if (-not (Test-Port3307)) { Write-Host 'MySQL sa nespustila (pozri jej okno).'; exit 1 }
