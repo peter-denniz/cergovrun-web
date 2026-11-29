@@ -109,6 +109,12 @@ final class MediaAkcie
         return $von;
     }
 
+    /** Text GPX z knižnice podľa cesty (`media/subory/…gpx`); null = súbor sa nenašiel. */
+    public function obsahGpx(string $cesta): ?string
+    {
+        return $this->kniznica->obsahGpx($cesta);
+    }
+
     /** Popis fotky knižnice podľa cesty v článku (predvyplnenie obrazok_popis). */
     public function popisFotky(string $cesta): string
     {

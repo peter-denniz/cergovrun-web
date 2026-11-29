@@ -97,14 +97,15 @@ final class Zverejnenie
     /**
      * Zostaví náhľad s pracovnou verziou položky $id. Vráti id náhľadu (32 hex), súbory sú v priecinokNahladu().
      * @param string $adresaNahladu absolútna adresa, pod ktorou sa náhľad zobrazí: <adresa><id>/<priečinok webu>/
+     * @param array<int, string> $dalsie [id => pracovný text] ďalších položiek, ktoré patria k článku (vlastná trať preteku)
      */
-    public function nahlad(int $id, string $pracovna, string $adresaNahladu, ?string $pracovnaEn = null): string
+    public function nahlad(int $id, string $pracovna, string $adresaNahladu, ?string $pracovnaEn = null, array $dalsie = []): string
     {
         $this->upratNahlady();
         $pid = bin2hex(random_bytes(16));
         $data = $this->docasny('nahlad-data');
         try {
-            $this->exportuj($data, [$id => $pracovna], $pracovnaEn === null ? [] : [$id => $pracovnaEn]);
+            $this->exportuj($data, [$id => $pracovna] + $dalsie, $pracovnaEn === null ? [] : [$id => $pracovnaEn]);
             $generator = new Generator($this->zdroj, $data);
             $stranky = $generator->stranky();
             $weby = $this->weby();

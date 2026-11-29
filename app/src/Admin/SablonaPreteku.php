@@ -85,7 +85,8 @@ final class SablonaPreteku
             . '<select id="f-gpx_subor" name="gpx_subor">' . $moznosti . '</select></div>';
         $html .= self::pole('gpx', 'alebo adresa GPX (použije sa, keď nie je vybraný súbor)', $aktGpx, null, $chyby, 'text');
         $html .= '<p class="male">GPX nahráte v časti <a href="' . Sablony::e($cesta) . '?a=subory">Súbory</a>, potom ho vyberte zo zoznamu.'
-            . ' Trať na mape (trate.json) sa z GPX zatiaľ negeneruje.</p>';
+            . ' Pri uložení sa z vybraného súboru vytvorí trať na mape a profil (vlastná trať tohto preteku, zverejní sa spolu s ním);'
+            . ' trasa nižšie sa vtedy nepoužije. Adresa http(s) sa nesťahuje a trať sa nemení.</p>';
         if ($trasy !== []) {
             $html .= self::vyberTrasy($trasy, $m['sk']['trasa'] ?? '', $chyby);
         }
@@ -119,7 +120,7 @@ final class SablonaPreteku
         $html .= '</div><button type="button" class="pridat" data-pridat="archiv" hidden>+ Pridať riadok</button></fieldset>';
 
         $html .= '<p class="male">Prázdny riadok sa pri uložení zahodí. Riadok zmažete vymazaním jeho polí. Poradie je poradie na webe.'
-            . ' Fotky, logo a body na mape sa tu neupravujú; novú trať na mape (trate.json) treba zatiaľ pridať v dátach.</p>';
+            . ' Fotky, logo a body na mape sa tu neupravujú; novú trať na mape vytvoríte výberom GPX z knižnice.</p>';
         $html .= '</form>';
         $lista = (new Lista('Pretek ' . $pretek['kluc'], ['f-editor']))->kroky('f-editor')->stav($znacka)->neulozene($chyby !== []);
         foreach ($nahlady as [$text, $url]) {

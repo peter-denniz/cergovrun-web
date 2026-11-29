@@ -231,6 +231,24 @@ final class Kniznica
         return null;
     }
 
+    /**
+     * Text GPX súboru z knižnice podľa cesty na webe (`media/subory/<meno>.gpx`). Súbor sa nájde len cez záznam v knižnici,
+     * cesta od používateľa sa na disk nepoužije. Neznámy, chýbajúci alebo príliš veľký súbor = null.
+     */
+    public function obsahGpx(string $webCesta): ?string
+    {
+        if (!str_starts_with($webCesta, self::WEB_SUBORY)) {
+            return null;
+        }
+        $meno = substr($webCesta, strlen(self::WEB_SUBORY));
+        $s = str_ends_with($meno, '.gpx') ? $this->suborPreAdmin($meno) : null;
+        if ($s === null || (int) filesize($s['cesta']) > 25 * 1024 * 1024) {
+            return null;
+        }
+        $text = file_get_contents($s['cesta']);
+        return $text === false ? null : $text;
+    }
+
     /** Text bez riadiacich znakov, bez < > " a HTML entít (môže sa skopírovať do obrazok_popis). */
     public static function overPopis(string $text, int $max): string
     {

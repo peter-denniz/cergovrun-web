@@ -336,6 +336,11 @@ final class PretekyTest extends DbTestCase
         $this->db->exec("INSERT INTO adm_media (druh, nazov, typ, varianty, velkost, povodne_meno, popis)
             VALUES ('subor', 'trasa-s-2-bodmi-a318aec5', 'application/gpx+xml', '[[0,0,\"trasa-s-2-bodmi-a318aec5.gpx\"]]', 100, 'trasa.gpx', 'trasa s 2 bodmi')");
         $this->sKniznicou = true;
+        // súbor musí byť aj na disku: pri uložení preteku sa z neho prepočíta trať na mape
+        Subory::priecinok($this->tmp . '/media/subory');
+        file_put_contents($this->tmp . '/media/subory/trasa-s-2-bodmi-a318aec5.gpx',
+            '<gpx xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg><trkpt lat="49.1" lon="21.1"><ele>1000</ele></trkpt>'
+            . '<trkpt lat="49.2" lon="21.2"><ele>1100</ele></trkpt></trkseg></trk></gpx>');
         return 'media/subory/trasa-s-2-bodmi-a318aec5.gpx';
     }
 

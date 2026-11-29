@@ -83,8 +83,10 @@ final class Preteky
      * nemá anglickú verziu a EN stĺpce sa nemenia. $verzia = verzia, ktorú editor otvoril.
      * @param array<string, mixed> $data
      * @param array<string, mixed>|null $dataEn
+     * @param list<array<int, int|float>>|null $trat body vlastnej trate preteku z GPX (GpxTrasa); uložia sa ako trať s kľúčom
+     *   = slug preteku v tej istej transakcii (nový riadok je koncept, zverejnená trať dostane koncept)
      */
-    public function uloz(int $id, array $data, ?array $dataEn, int $verzia, int $kto): void
+    public function uloz(int $id, array $data, ?array $dataEn, int $verzia, int $kto, ?array $trat = null): void
     {
         $text = Formatovac::kompaktne($data);
         $datum = self::datum($data);
@@ -99,14 +101,75 @@ final class Preteky
         $sql .= ', verzia = verzia + 1, upravil = ?, upravene = ? WHERE id = ? AND typ = \'pretek\' AND verzia = ?';
         array_push($parametre, $kto, $this->cas(), $id, $verzia);
         $q = $this->db->prepare($sql);
-        $this->historia->zmen($id, 'uprava', $kto, function () use ($q, $parametre, $id): void {
+        $this->historia->zmen($id, 'uprava', $kto, function () use ($q, $parametre, $id, $trat, $kto): void {
             $q->execute($parametre);
             if ($q->rowCount() === 0) {
                 throw new DomainException($this->najdi($id) === null
                     ? 'Pretek neexistuje.'
                     : 'Pretek medzitým zmenil niekto iný. Otvorte ho znova a zmeny urobte ešte raz.');
             }
+            if ($trat !== null) {
+                $this->ulozTrat($this->kluc($id), $trat, $kto);
+            }
         });
+    }
+
+    /**
+     * Vlastná trať preteku (riadok typu trat s kľúčom = slug preteku). Rovnaké pravidlá ako pretek: nový riadok je koncept
+     * (do trate.json sa dostane pri zverejnení preteku), zverejnená trať dostane `koncept`, nezverejnená sa prepíše.
+     * Ak je pracovná verzia už rovnaká, nič sa nemení (ani verzia). Volá sa v transakcii zmeny preteku.
+     * @param list<array<int, int|float>> $body
+     */
+    private function ulozTrat(string $kluc, array $body, int $kto): void
+    {
+        $text = Formatovac::kompaktne($body);
+        $q = $this->db->prepare("SELECT id, stav, data, koncept FROM adm_obsah WHERE typ = 'trat' AND kluc = ? FOR UPDATE");
+        $q->execute([$kluc]);
+        $r = $q->fetch();
+        if ($r === false) {
+            $poradie = (int) $this->db->query("SELECT COALESCE(MAX(poradie), 0) + 1 FROM adm_obsah WHERE typ = 'trat'")->fetchColumn();
+            $this->db->prepare("INSERT INTO adm_obsah (typ, web, kluc, stav, poradie, data, upravil, upravene) VALUES ('trat', ?, ?, 'koncept', ?, ?, ?, ?)")
+                ->execute([$kluc, $kluc, $poradie, $text, $kto, $this->cas()]);
+            return;
+        }
+        if ((string) ($r['koncept'] ?? $r['data']) === $text) {
+            return;
+        }
+        if ($r['stav'] === 'koncept') {
+            $nastav = 'data = ?, koncept = NULL';
+        } else {
+            $nastav = $text === (string) $r['data'] ? 'koncept = NULL' : 'koncept = ?';
+        }
+        $parametre = str_contains($nastav, '?') ? [$text] : [];
+        $this->db->prepare("UPDATE adm_obsah SET {$nastav}, verzia = verzia + 1, upravil = ?, upravene = ? WHERE id = ?")
+            ->execute([...$parametre, $kto, $this->cas(), (int) $r['id']]);
+    }
+
+    /** Dá na web vlastnú trať preteku (ak má nezverejnenú verziu). Volá sa v transakcii zverejnenia preteku. */
+    private function zverejniTrat(string $kluc, int $kto): void
+    {
+        $this->db->prepare("UPDATE adm_obsah SET data = COALESCE(koncept, data), koncept = NULL, stav = 'zverejnene', zverejnene = ?,
+                verzia = verzia + 1, upravil = ?, upravene = ? WHERE typ = 'trat' AND kluc = ? AND (stav = 'koncept' OR koncept IS NOT NULL)")
+            ->execute([$this->cas(), $kto, $this->cas(), $kluc]);
+    }
+
+    /**
+     * Pracovná verzia vlastnej trate preteku pre náhľad: [id => text] (prázdne, ak pretek vlastnú trať nemá).
+     * @return array<int, string>
+     */
+    public function pracovnaTrat(string $kluc): array
+    {
+        $q = $this->db->prepare("SELECT id, COALESCE(koncept, data) AS text FROM adm_obsah WHERE typ = 'trat' AND kluc = ?");
+        $q->execute([$kluc]);
+        $r = $q->fetch();
+        return $r === false ? [] : [(int) $r['id'] => (string) $r['text']];
+    }
+
+    private function kluc(int $id): string
+    {
+        $q = $this->db->prepare("SELECT kluc FROM adm_obsah WHERE id = ? AND typ = 'pretek'");
+        $q->execute([$id]);
+        return (string) $q->fetchColumn();
     }
 
     /** Pracovnú verziu (SK aj EN) dá na web. Volá sa v transakcii zverejnenia. */
@@ -121,6 +184,7 @@ final class Preteky
                     data_en = COALESCE(koncept_en, data_en), koncept_en = NULL, datum = ?, stav = 'zverejnene', zverejnene = ?,
                     verzia = verzia + 1, upravil = ?, upravene = ? WHERE id = ? AND typ = 'pretek'")
                 ->execute([self::datum(self::dekoduj($verzie[0])), $this->cas(), $kto, $this->cas(), $id]);
+            $this->zverejniTrat($this->kluc($id), $kto);
         });
     }
 
@@ -134,6 +198,9 @@ final class Preteky
             if ($q->rowCount() === 0) {
                 throw new DomainException('Pretek nemá neuverejnené zmeny.');
             }
+            // neuverejnená úprava vlastnej trate preteku sa zahodí spolu s ním (nezverejnený riadok trate ostane ako koncept)
+            $this->db->prepare("UPDATE adm_obsah SET koncept = NULL, verzia = verzia + 1, upravil = ?, upravene = ?
+                WHERE typ = 'trat' AND kluc = ? AND koncept IS NOT NULL")->execute([$kto, $this->cas(), $this->kluc($id)]);
         });
     }
 
@@ -208,10 +275,16 @@ final class Preteky
             array_map('strval', $this->db->query("SELECT kluc FROM adm_obsah WHERE typ = 'vlastna' AND web = 'klub'")->fetchAll(PDO::FETCH_COLUMN)));
     }
 
-    /** @return list<string> kľúče trás (trate.json) v DB */
-    public function trasy(): array
+    /**
+     * Kľúče trás (trate.json) v DB, ktoré smie pretek použiť: zverejnené a jeho vlastná ($vlastna = slug preteku, aj ako koncept).
+     * Nezverejnená trať iného preteku sa neponúka, lebo by sa jeho zverejnením na web nedostala.
+     * @return list<string>
+     */
+    public function trasy(?string $vlastna = null): array
     {
-        return array_map('strval', $this->db->query("SELECT kluc FROM adm_obsah WHERE typ = 'trat' ORDER BY poradie, id")->fetchAll(PDO::FETCH_COLUMN));
+        $q = $this->db->prepare("SELECT kluc FROM adm_obsah WHERE typ = 'trat' AND (stav = 'zverejnene' OR kluc = ?) ORDER BY poradie, id");
+        $q->execute([$vlastna ?? '']);
+        return array_map('strval', $q->fetchAll(PDO::FETCH_COLUMN));
     }
 
     /** @param list<string> $chranene */

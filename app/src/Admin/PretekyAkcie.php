@@ -5,6 +5,7 @@ namespace Cergovrun\Admin;
 
 use Cergovrun\Generator\Generator;
 use Cergovrun\Generator\NovyPretek;
+use Cergovrun\Obsah\GpxTrasa;
 use Cergovrun\Obsah\Pretek;
 use Cergovrun\Obsah\Preteky;
 use Cergovrun\Obsah\Zverejnenie;
@@ -114,6 +115,9 @@ final class PretekyAkcie
         }
         $data = $zdroj !== null ? Pretek::kopia($zdroj['data'], $nazov, $trasa)
             : Pretek::prazdny($nazov, $trasa, (new \DateTimeImmutable('now'))->format('Y') . '-10-01');
+        if ($trasy !== [] && !in_array((string) ($data['trasa'] ?? ''), $trasy, true)) {
+            $data['trasa'] = $trasy[0]; // kopírovaný pretek mal nezverejnenú vlastnú trať: nová trasa je zverejnená
+        }
         try {
             $id = $this->preteky->vytvor($slug, $data, (int) $ja['id']);
         } catch (DomainException $e) {
@@ -235,13 +239,25 @@ final class PretekyAkcie
         if (is_string($subor) && $subor !== '' && array_key_exists($subor, $this->gpxSubory())) {
             $form['gpx'] = $subor; // výber z knižnice má prednosť pred textovým poľom
         }
-        [$data, $dataEn, $model, $chyby] = Pretek::zFormulara($form, $pretek['data'], $en, $this->gpxSubory(), $this->preteky->trasy());
+        [$data, $dataEn, $model, $chyby] = Pretek::zFormulara($form, $pretek['data'], $en, $this->gpxSubory(), $this->preteky->trasy($pretek['kluc']));
         $pretek['verzia'] = $verzia; // formulár ostane na verzii, ktorú používateľ otvoril
+        // GPX z knižnice: trať na mape a profil sa prepočítajú z neho (vlastná trať s kľúčom = slug preteku);
+        // adresa http(s) sa nesťahuje a trať ostáva, aká je
+        $trat = null;
+        if ($data !== null && is_string($data['gpx'] ?? null) && array_key_exists($data['gpx'], $this->gpxSubory())) {
+            try {
+                $trat = $this->tratZGpx($data['gpx']);
+                $data['trasa'] = $pretek['kluc'];
+            } catch (DomainException $e) {
+                $chyby['gpx'] = $e->getMessage();
+                $data = null;
+            }
+        }
         if ($data === null) {
             return $this->formular($ja, self::orez($model), $chyby, $pretek, $en, '', [], 422);
         }
         try {
-            $this->preteky->uloz($pretek['id'], $data, $dataEn, $verzia, $kto);
+            $this->preteky->uloz($pretek['id'], $data, $dataEn, $verzia, $kto, $trat);
         } catch (DomainException $e) {
             return $this->formular($ja, self::orez($model), [], $pretek, $en, Sablony::sprava($e->getMessage(), true), [], 409);
         }
@@ -250,7 +266,7 @@ final class PretekyAkcie
         if ($krok === 'nahlad') {
             try {
                 [$sk, $enText] = $this->preteky->pracovneVerzie($pretek['id']) ?? ['', null];
-                $pid = $this->zverejnenie->nahlad($pretek['id'], $sk, $this->adresaNahladu, $enText);
+                $pid = $this->zverejnenie->nahlad($pretek['id'], $sk, $this->adresaNahladu, $enText, $this->preteky->pracovnaTrat($pretek['kluc']));
                 $this->relacia->pridajNahlad($pid);
                 $this->relacia->nastavSpravu('Koncept je uložený.');
                 $kam .= '&nahlad=' . $pid;
@@ -301,6 +317,27 @@ final class PretekyAkcie
     private function maEn(string $web): bool
     {
         return isset((new Generator($this->zdroj))->konfiguraciaWebu($web)['en']);
+    }
+
+    /**
+     * Body trate zo súboru GPX v knižnici.
+     * @return list<array<int, int|float>>
+     * @throws DomainException správa pre používateľa (súbor sa nenašiel alebo sa z neho trať nedá vytvoriť)
+     */
+    private function tratZGpx(string $cesta): array
+    {
+        $xml = $this->media?->obsahGpx($cesta);
+        if ($xml === null) {
+            throw new DomainException('Súbor GPX sa v úložisku knižnice nenašiel, trať z neho nemožno vytvoriť.');
+        }
+        try {
+            return GpxTrasa::zXml($xml);
+        } catch (DomainException $e) {
+            throw new DomainException('Z tohto GPX sa nedá vytvoriť trať na mape: ' . $e->getMessage() . ' Vyberte iný súbor.');
+        } catch (Throwable $e) {
+            self::log($e);
+            throw new DomainException('Z tohto GPX sa nepodarilo vytvoriť trať na mape. Vyberte iný súbor alebo kontaktujte správcu.');
+        }
     }
 
     /** @return array<string, string> [cesta v knižnici => popis] */
@@ -354,7 +391,7 @@ final class PretekyAkcie
         $pridany = $this->jePridany($pretek['kluc']);
         $obsah = $sprava . SablonaPreteku::formular($this->cesta, $this->relacia->csrfToken(), $model, $chyby,
             ['id' => $pretek['id'], 'kluc' => $pretek['kluc'], 'stav' => $pretek['stav'], 'verzia' => $pretek['verzia'], 'ma_koncept' => $pretek['ma_koncept']],
-            $en, $this->gpxSubory(), $nahlady, $this->preteky->trasy(), $pridany, Roly::smie((string) ($ja['rola'] ?? ''), 'preteky_zmazat'),
+            $en, $this->gpxSubory(), $nahlady, $this->preteky->trasy($pretek['kluc']), $pridany, Roly::smie((string) ($ja['rola'] ?? ''), 'preteky_zmazat'),
             $pridany ? $this->zverejnenie->adresaWebu($pretek['kluc']) : '', Roly::smie((string) ($ja['rola'] ?? ''), 'historia'));
         $titul = 'Pretek: ' . (string) ($model['sk']['nazov'] !== '' ? $model['sk']['nazov'] : $pretek['kluc']);
         return $this->stranka($titul, $obsah, $ja, $status, ['riadky.js']);
