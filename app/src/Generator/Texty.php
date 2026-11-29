@@ -39,16 +39,28 @@ final class Texty
     }
 
     /**
+     * Text z editora (HTML vyčistené administráciou): súbor z knižnice médií `media/subory/…` ide na adresu webu klubu
+     * (médiá sú len tam) a kotva `#id` na adresu stránky (stránka v podpriečinku má <base>, ktorá by kotvu poslala na koreň
+     * webu). Prepis odkazy_v_texte v zostav.py.
+     */
+    public static function odkazy(string $text, string $klub, string $strana): string
+    {
+        return strtr($text, ['<a href="media/subory/' => '<a href="' . Py::escape($klub) . 'media/subory/',
+            '<a href="#' => '<a href="' . Py::escape($strana) . '#']);
+    }
+
+    /**
      * Hodnoty značiek {{t pole}} šablóny stránky.
      * @param array<string, mixed> $polia obsah polia.json
      * @param array<string, mixed> $prepis
      * @return array<string, string>
      */
-    public static function sablona(array $polia, string $sablona, array $prepis): array
+    public static function sablona(array $polia, string $sablona, array $prepis, string $klub = '', string $strana = ''): array
     {
         $von = [];
         foreach ($polia['sablony'][$sablona]['polia'] ?? [] as $p) {
-            $von['t ' . $p['id']] = self::vykresli((string) $p['typ'], self::hodnota($prepis, (string) $p['id'], (string) $p['predvolene']));
+            $hodnota = self::vykresli((string) $p['typ'], self::hodnota($prepis, (string) $p['id'], (string) $p['predvolene']));
+            $von['t ' . $p['id']] = $p['typ'] === 'html' && $klub !== '' ? self::odkazy($hodnota, $klub, $strana) : $hodnota;
         }
         return $von;
     }

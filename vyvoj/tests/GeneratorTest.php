@@ -165,6 +165,9 @@ final class GeneratorTest extends DbTestCase
         self::assertStringContainsString('<p>Nový <b>text</b> pod logom</p>', $index);
         self::assertStringNotContainsString('Bežecký klub · Čergovské pohorie', $index);
         self::assertStringContainsString('<h2>Preteky</h2>', $index, 'neupravené pole ostáva predvolené');
+        // odkaz na súbor z knižnice (media/subory/…) ide na adresu webu klubu, kotva na adresu stránky (stránka má <base>)
+        $klubStranka = (string) file_get_contents((glob($php . '/cergovrun.sk/klub/index.html') ?: glob($php . '/*/klub/index.html'))[0]);
+        self::assertMatchesRegularExpression('~<li>Vyplň <a href="https?://[^"]+/media/subory/vyhlasenie-2026-a1b2c3d4\.pdf">Vyhlásenie</a> alebo <a href="https?://[^"]+/klub/#klub-dane">kotvu</a>\.</li>~', $klubStranka);
         self::assertCount(0, glob($php . '/*/data/texty.json') ?: [], 'prepisy sa na web nekopírujú');
     }
 
@@ -187,6 +190,7 @@ final class GeneratorTest extends DbTestCase
         $html = (string) file_get_contents($najdene[0]);
         self::assertStringContainsString('<h1 class="h2">Ubytovanie &lt;pri&gt; trati</h1>', $html);
         self::assertStringContainsString('<h2>Len {{nadpis}}</h2>', $html);
+        self::assertMatchesRegularExpression('~<a href="https?://[^"]+/media/subory/cennik-1\.pdf">cenník</a>, <a href="https?://[^"]+/ubytovanie/#ceny">ceny</a>~', $html);
         self::assertSame(2, substr_count($html, '<article class="vl-blok">'));
         self::assertCount(0, glob($php . '/*/data/vlastne-stranky.json') ?: [], 'dáta vlastných stránok sa na web nekopírujú');
     }
@@ -208,7 +212,7 @@ final class GeneratorTest extends DbTestCase
 
     private const VLASTNE = [
         ['id' => 7, 'web' => 'hreben', 'slug' => 'ubytovanie', 'nazov' => 'Ubytovanie <pri> trati', 'uvod' => 'Kde spať & čo jesť.', 'bloky' => [
-            ['nadpis' => 'Chata', 'text' => '<p>Teplá <b>voda</b> a <a href="https://example.com/">mapa</a>.</p>', 'obrazok' => 'media/chata.jpg',
+            ['nadpis' => 'Chata', 'text' => '<p>Teplá <b>voda</b> a <a href="https://example.com/">mapa</a>, <a href="media/subory/cennik-1.pdf">cenník</a>, <a href="#ceny">ceny</a>.</p>', 'obrazok' => 'media/chata.jpg',
                 'alt' => 'Chata "pod" hrebeňom', 'odkaz_text' => '', 'odkaz' => '/klub/', 'subor' => 'media/subory/cennik.pdf', 'subor_text' => 'Cenník'],
             ['nadpis' => '', 'text' => '', 'obrazok' => '', 'alt' => 'len alt', 'odkaz_text' => 'len text', 'odkaz' => '', 'subor' => '', 'subor_text' => ''],
             ['nadpis' => 'Len {{nadpis}}', 'text' => 5, 'subor' => 'media/subory/trat.gpx'],
@@ -231,7 +235,7 @@ final class GeneratorTest extends DbTestCase
                 'index.html' => ['titul' => "Úvod <nový> & 'spol.'", 'popis' => 'Nový popis "úvodu"', 'obrazok' => 'galeria/bezec-listie.jpg',
                     'hero_stitok' => "Nový štítok\u{A0}1", 'hero_text' => 'Nový <b>text</b> pod logom', 'novinky_odkaz' => ''],
                 '404.html' => ['text' => 'Nenašlo sa <nič>.'],
-                'klub/index.html' => ['dane_krok2' => 'IČO je:'],
+                'klub/index.html' => ['dane_krok2' => 'IČO je:', 'dane_krok1' => 'Vyplň <a href="media/subory/vyhlasenie-2026-a1b2c3d4.pdf">Vyhlásenie</a> alebo <a href="#klub-dane">kotvu</a>.'],
             ],
             'hreben' => ['index.html' => ['titul' => 'Beh nový'], '404.html' => ['nadpis' => 'Hrebeň sa stratil']],
             'neexistujuci-web' => ['index.html' => ['titul' => 'nič']],

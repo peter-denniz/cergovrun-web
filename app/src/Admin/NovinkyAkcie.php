@@ -84,6 +84,12 @@ final class NovinkyAkcie
         return array_map('strval', array_keys($this->obrazkySPopisom()));
     }
 
+    /** @return array<string, string> [cesta na webe (media/subory/…) => názov] súbory knižnice pre tlačidlo „Odkaz na súbor“ v editore textu */
+    public function suborySPopisom(): array
+    {
+        return $this->media?->suborySPopisom() ?? [];
+    }
+
     /** @return array<string, string> [cesta => text v zozname] */
     public function obrazkySPopisom(): array
     {
@@ -294,7 +300,7 @@ final class NovinkyAkcie
         $titul = $clanok === null ? 'Nový článok' : 'Úprava článku';
         $obsah = $sprava . SablonaClanku::formular($this->cesta, $this->relacia->csrfToken(), $hodnoty, $chyby,
             $clanok === null ? null : ['id' => $clanok['id'], 'stav' => $clanok['stav'], 'verzia' => $clanok['verzia'], 'ma_koncept' => $clanok['ma_koncept']],
-            $this->obrazkySPopisom(), Clanok::KATEGORIE, $nahlad, Roly::smie((string) ($ja['rola'] ?? ''), 'historia'));
+            $this->obrazkySPopisom(), Clanok::KATEGORIE, $nahlad, Roly::smie((string) ($ja['rola'] ?? ''), 'historia'), $this->suborySPopisom());
         return $this->stranka($titul, $obsah, $ja, $status, ['editor.js']);
     }
 

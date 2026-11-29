@@ -20,8 +20,9 @@ final class SablonaClanku
      * @param array{id:int, stav:string, verzia:int, ma_koncept:bool}|null $clanok null = nový článok
      * @param list<string> $obrazky cesty fotiek, napr. 'galeria/x.jpg'
      * @param list<string> $kategorie
+     * @param array<string, string> $subory [cesta => názov] súbory knižnice pre tlačidlo „Odkaz na súbor“
      */
-    public static function formular(string $cesta, string $csrf, array $h, array $chyby, ?array $clanok, array $obrazky, array $kategorie, ?string $nahladUrl, bool $smieHistoriu = false): string
+    public static function formular(string $cesta, string $csrf, array $h, array $chyby, ?array $clanok, array $obrazky, array $kategorie, ?string $nahladUrl, bool $smieHistoriu = false, array $subory = []): string
     {
         $html = '';
 
@@ -56,7 +57,7 @@ final class SablonaClanku
             return '<option value="' . Sablony::e($kategoria) . '">' . Sablony::e($kategoria) . '</option>';
         }, $kategorie)) . '</datalist>', $chyby);
         $html .= self::pole('perex', 'Perex (úvod pod nadpisom)', '<textarea id="f-perex" name="perex" rows="3" maxlength="600">' . Sablony::e($h['perex'] ?? '') . '</textarea>', $chyby);
-        $html .= self::pole('obsah', 'Text článku', '<div class="nastroje" data-pre="f-obsah" hidden></div><textarea id="f-obsah" name="obsah" rows="16">' . Sablony::e($h['obsah'] ?? '') . '</textarea>', $chyby);
+        $html .= self::pole('obsah', 'Text článku', Sablony::panelEditora('f-obsah', $subory) . '<textarea id="f-obsah" name="obsah" rows="16">' . Sablony::e($h['obsah'] ?? '') . '</textarea>', $chyby);
         $html .= '<p class="male">Povolené: odseky, nadpisy, tučné, kurzíva, odkazy a zoznamy. Ostatné sa pri uložení odstráni.</p>';
         $moznosti = '';
         foreach ($obrazky as $obrazok => $text) {

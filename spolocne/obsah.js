@@ -30,3 +30,9 @@ function odkaz(web, cesta = "") {
  if (!WEBY[web]) throw new Error("Neznámy web: " + web);
  return WEBY[web].adresa + cesta;
 }
+/* HTML z editora (články, príbeh klubu): súbor z knižnice médií media/subory/… leží na webe klubu, preto úplná adresa klubu;
+   kotva #id ide na adresu stránky (stránka v podpriečinku má <base>). Rovnaké pravidlo ako Texty::odkazy v PHP generátore. */
+function htmlTextu(s) {
+ return String(s ?? "").split('<a href="media/subory/').join('<a href="' + esc(odkaz("klub", "media/subory/")))
+  .split('<a href="#').join('<a href="' + esc(location.pathname) + "#");
+}

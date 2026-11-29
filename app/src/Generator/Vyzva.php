@@ -24,7 +24,7 @@ final class Vyzva
     public static function dopln(string $html, array $vyzva): string
     {
         $nazov = trim($vyzva['nazov']);
-        $text = CistenieHtml::cisti($vyzva['text']);
+        $text = CistenieHtml::cisti($vyzva['text'], CistenieHtml::ZNACKY, false);
         if ($nazov === '' && $text === '') {
             return $html;
         }

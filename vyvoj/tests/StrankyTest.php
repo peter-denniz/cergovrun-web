@@ -461,6 +461,26 @@ final class StrankyTest extends DbTestCase
         self::assertSame('Ahoj <b>svet</b>', \Cergovrun\Generator\Texty::vykresli('html', 'Ahoj <b>svet</b>'));
     }
 
+    public function testOdkazNaSuborZKniznicePrezijeAZverejniSaNaAdresuKlubu(): void
+    {
+        $this->prihlas();
+        $editor = $this->get('stranka', ['k' => 'klub/klub/index.html']);
+        self::assertStringContainsString('<div class="nastroje" data-pre="f-dane_krok1" data-bez-nadpisu data-subory="[]" hidden></div>', $editor->telo, 'panel nad HTML poľom');
+        self::assertStringContainsString('<script src="', $editor->telo);
+        self::assertStringContainsString('editor.js', $editor->telo);
+        self::assertStringNotContainsString('data-pre="f-dane_text"', $editor->telo, 'obyčajný text panel nemá');
+
+        $krok = 'Vyplň <a href="media/subory/vyhlasenie-2026-a1b2c3d4.pdf">Vyhlásenie</a>, <a href="#klub-dane">kotva</a>, '
+            . '<a href="media/subory/../config.php">zlé</a>, <a href="//evil.sk/">zlé2</a>, <a href="media/fotky/x.jpg">zlé3</a>.';
+        $this->uloz('klub/klub/index.html', ['dane_krok1' => $krok], 'zverejnit');
+        self::assertStringContainsString('Stránka je zverejnená', $this->sprava());
+        $data = json_decode((string) $this->riadok('klub/klub/index.html')['data'], true);
+        self::assertSame('Vyplň <a href="media/subory/vyhlasenie-2026-a1b2c3d4.pdf">Vyhlásenie</a>, <a href="#klub-dane">kotva</a>, zlé, zlé2, zlé3.', $data['dane_krok1']);
+        $html = $this->webSubor(self::KLUB . '/klub/index.html');
+        self::assertStringContainsString('<li>Vyplň <a href="https://cergovrun.sk/media/subory/vyhlasenie-2026-a1b2c3d4.pdf">Vyhlásenie</a>, <a href="https://cergovrun.sk/klub/#klub-dane">kotva</a>, zlé, zlé2, zlé3.</li>', $html);
+        self::assertStringNotContainsString('config.php', $html);
+    }
+
     public function testPrazdnePoleAleboRovnakeAkoPredvoleneNieJePrepis(): void
     {
         [$data, , $chyby] = StrankyFormular::zFormulara(

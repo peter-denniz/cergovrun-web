@@ -167,7 +167,7 @@ final class VyzvaSprava
         if (mb_strlen($nazov) > self::MAX_NAZOV) {
             $chyby[] = 'Názov môže mať najviac ' . self::MAX_NAZOV . ' znakov.';
         }
-        $text = CistenieHtml::cisti(str_replace(["\r\n", "\r"], "\n", $text));
+        $text = CistenieHtml::cisti(str_replace(["\r\n", "\r"], "\n", $text), CistenieHtml::ZNACKY, false);
         if (mb_strlen($text) > self::MAX_TEXT) {
             $chyby[] = 'Text je príliš dlhý (najviac ' . self::MAX_TEXT . ' znakov).';
         }

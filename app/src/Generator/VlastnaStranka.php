@@ -127,6 +127,8 @@ final class VlastnaStranka
     {
         $e = Py::escape(...);
         $klub = (string) ($weby['klub']['adresa'] ?? '');
+        $web = $v['web'] ?? null;
+        $strana = (string) ((is_string($web) ? $weby[$web]['adresa'] ?? null : null) ?? $klub) . (string) $v['slug'] . '/';
         $uvod = self::text($v, 'uvod');
         $bloky = '';
         foreach (self::bloky($v) as $b) {
@@ -138,7 +140,7 @@ final class VlastnaStranka
                 $casti[] = '<figure class="vl-obr"><img src="' . $e($klub . $b['obrazok']) . '" alt="' . $e($b['alt']) . '" loading="lazy" decoding="async"></figure>';
             }
             if ($b['text'] !== '') {
-                $casti[] = '<div class="vl-text">' . $b['text'] . '</div>';
+                $casti[] = '<div class="vl-text">' . Texty::odkazy($b['text'], $klub, $strana) . '</div>';
             }
             $akcie = [];
             if ($b['odkaz'] !== '') {

@@ -26,7 +26,7 @@ function single(p){
  document.title=p.title+" · Čergovrun";
  const others=POSTS.filter(x=>x!==p).slice(0,3);
  view.innerHTML=`<article class="post"><a class="back" href="${clanok("")}">← Všetky novinky</a><h1>${p.title}</h1><div class="meta">${meta(p)}</div>${ph(p)}
-  <div class="body"><p class="perex">${p.perex}</p>${p.body}</div></article>
+  <div class="body"><p class="perex">${p.perex}</p>${htmlTextu(p.body)}</div></article>
   <div class="related"><span class="lab">Ďalšie novinky</span><div class="grid">${others.map(o=>`<a class="card" href="${clanok(o.slug)}">${ph(o)}<div>${meta(o)}</div><h3>${o.title}</h3></a>`).join("")}</div></div>`;
 }
 function route(){const s=curHash();const p=POSTS.find(x=>x.slug===s);p?single(p):archive();scrollTo(0,0)}

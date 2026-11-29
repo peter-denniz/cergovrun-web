@@ -14,6 +14,21 @@ final class Sablony
         return htmlspecialchars((string) $text, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8');
     }
 
+    /**
+     * Panel nástrojov nad textovým poľom (admin/editor.js). `data-subory` = súbory knižnice pre tlačidlo „Odkaz na súbor“
+     * ako [[cesta na webe (media/subory/…), názov], …]; bez JS ostáva panel skrytý a pole obyčajné textové pole.
+     * @param array<string, string> $subory [cesta => názov]
+     */
+    public static function panelEditora(string $idPola, array $subory = [], bool $bezNadpisu = false): string
+    {
+        $zoznam = [];
+        foreach ($subory as $cesta => $nazov) {
+            $zoznam[] = [(string) $cesta, (string) $nazov];
+        }
+        return '<div class="nastroje" data-pre="' . self::e($idPola) . '"' . ($bezNadpisu ? ' data-bez-nadpisu' : '')
+            . ' data-subory="' . self::e(json_encode($zoznam, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)) . '" hidden></div>';
+    }
+
     public static function csrf(string $token): string
     {
         return '<input type="hidden" name="csrf" value="' . self::e($token) . '">';
@@ -111,7 +126,8 @@ final class Sablony
             . '.pole{display:grid;grid-template-columns:minmax(0,1fr);gap:.25rem}.pretiahni input[type=file]{max-width:100%}.pole label{font-weight:600}.ma-chybu input,.ma-chybu textarea,.ma-chybu select{border:2px solid #9b1c1c}'
             . 'textarea{width:100%;box-sizing:border-box;font-family:ui-monospace,Consolas,monospace;font-size:.9rem}'
             . 'label.zaskrtnutie{display:flex;gap:.5rem;align-items:center}.tlacidla,.dalsie{display:flex;gap:.6rem;flex-wrap:wrap}'
-            . '.dalsie{margin-top:1rem}.nastroje{display:flex;gap:.3rem;flex-wrap:wrap}.nastroje button{padding:.2rem .6rem}'
+            . '.dalsie{margin-top:1rem}.nastroje{display:flex;gap:.3rem;flex-wrap:wrap}.nastroje button{padding:.2rem .6rem}.nastroje[data-pre] button,.vyber-suboru select,.vyber-suboru button{min-height:44px;min-width:44px}'
+            . '.vyber-suboru{display:flex;gap:.4rem;flex-wrap:wrap;align-items:end;margin:.3rem 0;padding:.5rem;border:1px solid #9aa79c;border-radius:6px;background:#f4f6f4}.vyber-suboru label{flex:1 1 14rem;min-width:0}.vyber-suboru select{width:100%;box-sizing:border-box}'
             . '.karty{display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:1rem}.karta{background:#fff;border-radius:8px;padding:1rem}'
             . 'fieldset{border:1px solid #c9d1ca;border-radius:6px;padding:.7rem;display:grid;gap:.7rem;min-width:0}legend{font-weight:600;padding:0 .4rem}'
             . '.riadok{display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:.4rem;border-bottom:1px solid #e3e6e1;padding:.4rem 0;align-items:end}'

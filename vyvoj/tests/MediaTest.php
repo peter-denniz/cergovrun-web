@@ -782,6 +782,28 @@ final class MediaTest extends DbTestCase
         self::assertCount(1, $this->kniznica()->zoznam('subor'));
     }
 
+    public function testOdkazNaSuborVClankuEditorPonukneSuboryAZverejniSaNaWebKlubu(): void
+    {
+        $this->prihlas();
+        $pdf = "%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n";
+        $this->post('subor_nahrat', ['nazov' => 'Vyhlásenie o dani'], ['subor' => [$this->nahraty($pdf, 'vyhlasenie.pdf')]]);
+        $m = $this->kniznica()->zoznam('subor')[0];
+        $cesta = Kniznica::webCesta($m);
+        self::assertMatchesRegularExpression('~^media/subory/vyhlasenie-o-dani-[0-9a-f]{8}\.pdf$~D', $cesta);
+
+        $editor = $this->get('novinka');
+        self::assertStringContainsString('data-pre="f-obsah" data-subory="[[&quot;' . $cesta . '&quot;,&quot;Vyhlásenie o dani&quot;]]" hidden', $editor->telo);
+
+        $obsah = '<p><a href="' . $cesta . '">Vyhlásenie</a> <a href="#x">kotva</a> <a href="media/fotky/x.jpg">foto</a></p>';
+        $o = $this->post('novinka_uloz', ['id' => '', 'verzia' => '0', 'krok' => 'zverejnit', 'nazov' => 'Daň', 'datum' => '2026-12-06',
+            'kategoria' => 'Klub', 'perex' => 'Perex', 'obrazok' => '', 'obrazok_popis' => '', 'obsah' => $obsah]);
+        self::assertSame(303, $o->status, $o->telo);
+        $web = json_decode((string) file_get_contents($this->tmp . '/web/cergovrun.sk/data/novinky.json'), true);
+        $clanok = array_values(array_filter($web, static fn (array $c): bool => $c['slug'] === 'dan'))[0];
+        self::assertSame('<p><a href="' . $cesta . '">Vyhlásenie</a> kotva foto</p>', $clanok['obsah'], 'súbor ostane, kotva (smerovanie novín) a fotka nie');
+        self::assertSame($pdf, file_get_contents($this->tmp . '/web/cergovrun.sk/' . $cesta), 'súbor z knižnice je na webe klubu');
+    }
+
     public function testNahrateSuboryZFilesBerieLenSkutocneNahrate(): void
     {
         $cesta = $this->nahraty('x', 'a.jpg')['cesta'];

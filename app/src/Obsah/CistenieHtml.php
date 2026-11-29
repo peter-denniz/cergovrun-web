@@ -11,7 +11,7 @@ use DOMText;
 /**
  * Čistenie HTML z editora článku (zadanie: „text z editora sa na serveri čistí podľa povolených značiek“).
  * Povolené značky sú tie, ktoré už používajú data/novinky.json, plus h3/strong/em/br. Atribúty len href pri <a>
- * (http, https, mailto). Nepovolená značka sa rozbalí (text ostane), script/style/iframe… sa zahodia aj s obsahom,
+ * (http, https, mailto, media/subory/<súbor> z knižnice, kotva #id). Nepovolená značka sa rozbalí (text ostane), script/style/iframe… sa zahodia aj s obsahom,
  * div sa zmení na p. Výstup serializuje vlastný kód (saveHTML by kódoval diakritiku na entity), takže čisté HTML
  * z data/novinky.json prejde bajtovo bez zmeny.
  */
@@ -29,7 +29,7 @@ final class CistenieHtml
     public const ZNACKY_BLOKU = ['p', 'ul', 'ol', 'li', 'b', 'strong', 'i', 'em', 'a', 'br'];
 
     /** @param list<string> $znacky povolené značky (predvolene značky článku) */
-    public static function cisti(string $html, array $znacky = self::ZNACKY): string
+    public static function cisti(string $html, array $znacky = self::ZNACKY, bool $kotvy = true): string
     {
         if (trim($html) === '') {
             return '';
@@ -45,21 +45,21 @@ final class CistenieHtml
         if ($koren === null) {
             return '';
         }
-        return self::deti($koren, $znacky);
+        return self::deti($koren, $znacky, $kotvy);
     }
 
     /** @param list<string> $znacky */
-    private static function deti(DOMNode $uzol, array $znacky): string
+    private static function deti(DOMNode $uzol, array $znacky, bool $kotvy): string
     {
         $von = '';
         foreach ($uzol->childNodes as $dieta) {
-            $von .= self::uzol($dieta, $znacky);
+            $von .= self::uzol($dieta, $znacky, $kotvy);
         }
         return $von;
     }
 
     /** @param list<string> $znacky */
-    private static function uzol(DOMNode $uzol, array $znacky): string
+    private static function uzol(DOMNode $uzol, array $znacky, bool $kotvy): string
     {
         if ($uzol instanceof DOMText) {
             return htmlspecialchars($uzol->data, ENT_NOQUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8');
@@ -75,29 +75,38 @@ final class CistenieHtml
             $znacka = 'p';
         }
         if (!in_array($znacka, $znacky, true)) {
-            return self::deti($uzol, $znacky);
+            return self::deti($uzol, $znacky, $kotvy);
         }
         $atributy = '';
         if ($znacka === 'a') {
-            $href = self::odkaz($uzol->getAttribute('href'));
+            $href = self::odkaz($uzol->getAttribute('href'), $kotvy);
             if ($href === null) {
-                return self::deti($uzol, $znacky);
+                return self::deti($uzol, $znacky, $kotvy);
             }
             $atributy = ' href="' . htmlspecialchars($href, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8') . '"';
         }
         if (in_array($znacka, self::PRAZDNE, true)) {
             return '<' . $znacka . '>';
         }
-        return '<' . $znacka . $atributy . '>' . self::deti($uzol, $znacky) . '</' . $znacka . '>';
+        return '<' . $znacka . $atributy . '>' . self::deti($uzol, $znacky, $kotvy) . '</' . $znacka . '>';
     }
 
-    /** Povolený odkaz (http, https, mailto) alebo null. */
-    public static function odkaz(string $href): ?string
+    /**
+     * Povolený odkaz alebo null: http(s), mailto, súbor z knižnice médií `media/subory/<súbor>` (generátor ho na webe prepíše
+     * na adresu webu klubu) a kotva `#id` na tej istej stránke (len ak $kotvy; v článkoch novinky kotvu používa smerovanie).
+     */
+    public static function odkaz(string $href, bool $kotvy = true): ?string
     {
         $href = trim($href);
         if ($href === '' || preg_match('/[\x00-\x20\x7f]/', $href)) {
             return null;
         }
-        return preg_match('~^(https?://[^/?#\s]+|mailto:[^\s]+)~i', $href) ? $href : null;
+        if (preg_match('~^(https?://[^/?#\s]+|mailto:[^\s]+)~i', $href)) {
+            return $href;
+        }
+        if (preg_match('~^media/subory/[A-Za-z0-9][A-Za-z0-9._-]{0,119}$~D', $href) && !str_contains($href, '..')) {
+            return $href;
+        }
+        return $kotvy && preg_match('~^#[A-Za-z][A-Za-z0-9_-]{0,63}$~D', $href) ? $href : null;
     }
 }

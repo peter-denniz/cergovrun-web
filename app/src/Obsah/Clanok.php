@@ -77,7 +77,7 @@ final class Clanok
         if (strlen($obsahVstup) > self::MAX['obsah']) {
             $chyby['obsah'] = 'Text článku je príliš dlhý.';
         }
-        $obsah = CistenieHtml::cisti($obsahVstup);
+        $obsah = CistenieHtml::cisti($obsahVstup, CistenieHtml::ZNACKY, false);
 
         if ($povodne !== null) {
             $slug = is_string($povodne['slug'] ?? null) ? $povodne['slug'] : '';

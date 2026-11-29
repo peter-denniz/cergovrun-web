@@ -50,9 +50,10 @@ final class SablonaStranok
      * @param array{id:int, stav:string, verzia:int, ma_koncept:bool}|null $riadok
      * @param array<string, string> $obrazky [cesta => popis]
      * @param list<array{0:string, 1:string}> $nahlady
+     * @param array<string, string> $subory [cesta => názov] súbory knižnice pre tlačidlo „Odkaz na súbor“
      */
     public static function formular(string $cesta, string $csrf, string $kluc, array $s, array $hodnoty, array $predvolene, array $chyby,
-        ?array $riadok, array $obrazky, array $nahlady, bool $smieHistoriu = false): string
+        ?array $riadok, array $obrazky, array $nahlady, bool $smieHistoriu = false, array $subory = []): string
     {
         $html = '';
         foreach ($nahlady as [$text, $url]) {
@@ -82,7 +83,7 @@ final class SablonaStranok
             }
             $html .= '<fieldset><legend>' . Sablony::e($nadpis) . '</legend>';
             foreach ($podla[$kam] as $p) {
-                $html .= self::pole($p, $hodnoty[(string) $p['id']] ?? '', $predvolene[(string) $p['id']] ?? '', $chyby[(string) $p['id']] ?? null, $obrazky);
+                $html .= self::pole($p, $hodnoty[(string) $p['id']] ?? '', $predvolene[(string) $p['id']] ?? '', $chyby[(string) $p['id']] ?? null, $obrazky, $subory);
             }
             $html .= '</fieldset>';
         }
@@ -107,7 +108,7 @@ final class SablonaStranok
     }
 
     /** @param array<string, mixed> $p @param array<string, string> $obrazky */
-    private static function pole(array $p, string $hodnota, string $predvolene, ?string $chyba, array $obrazky): string
+    private static function pole(array $p, string $hodnota, string $predvolene, ?string $chyba, array $obrazky, array $subory = []): string
     {
         $id = 'f-' . $p['id'];
         $meno = 'p[' . $p['id'] . ']';
@@ -115,7 +116,7 @@ final class SablonaStranok
         $typ = (string) $p['typ'];
         $atr = ($max > 0 && $typ !== 'cislo' && $typ !== 'obrazok' ? ' maxlength="' . $max . '"' : '');
         if ($typ === 'dlhy' || $typ === 'html') {
-            $vstup = '<textarea id="' . Sablony::e($id) . '" name="' . Sablony::e($meno) . '" rows="' . ($typ === 'html' && $max > 1000 ? 10 : 3) . '"' . $atr . '>'
+            $vstup = ($typ === 'html' ? Sablony::panelEditora($id, $subory, true) : '') . '<textarea id="' . Sablony::e($id) . '" name="' . Sablony::e($meno) . '" rows="' . ($typ === 'html' && $max > 1000 ? 10 : 3) . '"' . $atr . '>'
                 . Sablony::e($hodnota) . '</textarea>';
         } elseif ($typ === 'obrazok') {
             $moznosti = '<option value="">' . Sablony::e($predvolene === '' ? '— obrázok webu —' : '— predvolený (' . $predvolene . ') —') . '</option>';

@@ -11,7 +11,7 @@ Promise.all([obsah("klub"),obsah("vybehy"),obsah("preteky")]).then(([K,V,P])=>{
  $k("kFotka").hidden=!(F&&F.subor);
  $k("kOd").textContent="od "+datumSk(K.zalozenie);
  $k("kPribeh").innerHTML=`<p class="story">${esc(K.nazov)} vzniklo ${datumSk(K.zalozenie)}.</p>`+
-  (K.pribeh?`<div class="txt">${K.pribeh}</div>`:`<div class="todo"><b>Príbeh dopíše Lukáš.</b> Ako to celé začalo, kto bol pri tom a prečo práve Čergov. Pár odsekov, kľudne aj s historkou z prvého výbehu.</div>`);
+  (K.pribeh?`<div class="txt">${htmlTextu(K.pribeh)}</div>`:`<div class="todo"><b>Príbeh dopíše Lukáš.</b> Ako to celé začalo, kto bol pri tom a prečo práve Čergov. Pár odsekov, kľudne aj s historkou z prvého výbehu.</div>`);
  /* najbližšie výbehy: len budúce, zoradené podľa času */
  const dnes=new Date().toISOString().slice(0,10);
  const bud=V.filter(v=>v.zaciatok.slice(0,10)>=dnes).sort((a,b)=>a.zaciatok.localeCompare(b.zaciatok)).slice(0,4);

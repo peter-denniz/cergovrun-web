@@ -217,6 +217,6 @@ final class SablonyMedia
                 . '</td></tr>';
         }
         return $html . '</tbody></table><p class="male">Súbory sa na web dostanú pri najbližšom zverejnení (článku, galérie alebo „Zverejniť web znova“).'
-            . ' Odkaz na súbor vložíte do textu článku ako adresu <code>/media/subory/…</code> na webe klubu.</p>';
+            . ' Odkaz na súbor vložíte do textu (články, Stránky, bloky vlastných stránok) tlačidlom <b>Odkaz na súbor</b> nad textovým poľom; na webe klubu je súbor na adrese <code>/media/subory/…</code>.</p>';
     }
 }

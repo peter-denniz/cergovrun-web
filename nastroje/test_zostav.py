@@ -241,6 +241,32 @@ class TestTextyStranok(unittest.TestCase):
             with self.assertRaises(KeyError):
                 zostav.zostav(Path(d) / "von", zdroj=zdroj)
 
+    def test_odkaz_na_subor_a_kotva_v_texte_stranky(self):
+        """Text z editora: media/subory/… ide na adresu klubu, #id na adresu stránky (stránka má <base>); iné odkazy ostanú."""
+        with tempfile.TemporaryDirectory() as d:
+            zdroj = zdroj_s_pretekom(Path(d) / "zdroj")
+            krok = ('Vyplň <a href="media/subory/vyhlasenie-2026-a1b2c3d4.pdf">Vyhlásenie</a>, <a href="#klub-dane">kotva</a> ' +
+                    'a <a href="https://example.sk/media/subory/x.pdf">cudzí</a>.')
+            texty = {"klub": {"klub/index.html": {"dane_krok1": krok}, "index.html": {"hero_text": '<a href="media/subory/x.pdf">x</a>'}}}
+            (zdroj / "data" / "texty.json").write_text(json.dumps(texty, ensure_ascii=False), encoding="utf-8")
+            hotove = zostav.zostav(Path(d) / "von", zdroj=zdroj)
+            text = (hotove["klub"] / "klub" / "index.html").read_text(encoding="utf-8")
+            self.assertIn('<base href="../">', text)
+            self.assertIn('<li>Vyplň <a href="https://cergovrun.sk/media/subory/vyhlasenie-2026-a1b2c3d4.pdf">Vyhlásenie</a>, ', text)
+            self.assertIn('<a href="https://cergovrun.sk/klub/#klub-dane">kotva</a>', text)
+            self.assertIn('<a href="https://example.sk/media/subory/x.pdf">cudzí</a>', text)
+            self.assertIn('<a href="https://cergovrun.sk/media/subory/x.pdf">x</a>', (hotove["klub"] / "index.html").read_text(encoding="utf-8"))
+
+    def test_odkaz_na_subor_vo_vlastnej_stranke_inom_webu(self):
+        with tempfile.TemporaryDirectory() as d:
+            zdroj = zdroj_s_pretekom(Path(d) / "zdroj")
+            vlastne = [{"id": 1, "web": "hreben", "slug": "cennik", "nazov": "Cenník", "uvod": "", "bloky": [
+                {"nadpis": "", "text": '<p><a href="media/subory/cennik-1.pdf">PDF</a> <a href="#ceny">ceny</a></p>'}]}]
+            (zdroj / "data" / "vlastne-stranky.json").write_text(json.dumps(vlastne, ensure_ascii=False), encoding="utf-8")
+            text = (zostav.zostav(Path(d) / "von", zdroj=zdroj)["hreben"] / "cennik" / "index.html").read_text(encoding="utf-8")
+            self.assertIn('<div class="vl-text"><p><a href="https://cergovrun.sk/media/subory/cennik-1.pdf">PDF</a> '
+                          '<a href="https://behhrebenomcergova.cergovrun.sk/cennik/#ceny">ceny</a></p></div>', text)
+
 
 class TestNovyPretek(unittest.TestCase):
     """Pretek pridaný v administrácii (slug nie je kľúč webu) = web v podpriečinku klubu cergovrun.sk/<slug>/."""

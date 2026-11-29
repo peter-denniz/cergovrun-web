@@ -140,7 +140,7 @@ Potom `app\migruj.php` (migrácia `0005`), ak je DB prázdna `app\importuj.php`,
 
 Kód: `app/src/Obsah/` `Novinky` (DB), `Clanok` (polia a overenie), `CistenieHtml` (povolené značky), `Zverejnenie`
 (export → generátor, náhľad, zámok); `app/src/Admin/` `NovinkyAkcie` (akcie a náhľad súborov), `SablonyNovinky`
-(zoznam), `SablonaClanku` (editor); `admin/editor.js` (panel B/I/odkaz/nadpis/zoznam nad textovým poľom).
+(zoznam), `SablonaClanku` (editor); `admin/editor.js` (panel B/I/odkaz/nadpis/zoznam a „Odkaz na súbor“ z knižnice nad textovým poľom: články, HTML polia v Stránkach, bloky vlastných stránok; súbory ide v `data-subory` panela z `Sablony::panelEditora`). `CistenieHtml` v odkazoch pustí http(s), mailto, `media/subory/<súbor>` a kotvu `#id` (v článkoch a výzve bez kotiev); generátor (`Texty::odkazy` / `odkazy_v_texte`, JS `htmlTextu` v `spolocne/obsah.js`) prepíše `media/subory/…` na adresu webu klubu a `#id` na adresu stránky.
 
 ### Fotky, galéria a súbory (krok 6)
 V `config/config.php` doplň `'media_ulozisko' => __DIR__ . '/../dist/media'` (povinné; mimo repa alebo v `dist/`,

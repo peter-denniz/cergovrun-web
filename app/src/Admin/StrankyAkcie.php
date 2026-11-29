@@ -203,14 +203,14 @@ final class StrankyAkcie
         string $sprava, array $nahlady, int $status = 200): Odpoved
     {
         $obsah = $sprava . SablonaStranok::formular($this->cesta, $this->relacia->csrfToken(), $kluc, $s, $hodnoty, $predvolene, $chyby, $riadok,
-            $this->obrazky(), $nahlady, Roly::smie((string) ($ja['rola'] ?? ''), 'historia'));
+            $this->obrazky(), $nahlady, Roly::smie((string) ($ja['rola'] ?? ''), 'historia'), $this->novinky?->suborySPopisom() ?? []);
         return $this->stranka('Stránka: ' . $s['nazov'], $obsah, $ja, $status);
     }
 
     /** @param array<string, mixed> $ja */
     private function stranka(string $titul, string $obsah, array $ja, int $status = 200): Odpoved
     {
-        return new Odpoved($status, Sablony::stranka($titul, $obsah, $this->cesta, $this->relacia->csrfToken(), $ja, 'stranky'));
+        return new Odpoved($status, Sablony::stranka($titul, $obsah, $this->cesta, $this->relacia->csrfToken(), $ja, 'stranky', ['editor.js']));
     }
 
     private static function log(Throwable $e): void

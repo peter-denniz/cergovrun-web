@@ -79,6 +79,7 @@ final class Generator
             $base = $hlbka ? '<base href="' . str_repeat('../', $hlbka) . "\">\n" : '';
         }
         $obrazok = array_key_exists('obrazok', $s) ? $s['obrazok'] : $obrazok;
+        $strana = $adresa . Py::regex('~(^|/)index\.html$~', '$1', $vystup);
         if (Py::pravda($prepis['obrazok'] ?? null)) {
             $obrazok = 'klub ' . $prepis['obrazok']; // knižnica médií a galéria sú na webe klubu
         }
@@ -100,11 +101,11 @@ final class Generator
             'titul' => Py::escape(Texty::hodnota($prepis, 'titul', (string) self::povinne($s, 'titul'))),
             'popis' => Py::escape(Texty::hodnota($prepis, 'popis', (string) self::povinne($s, 'popis'))),
             'hlava' => Py::pravda($s['chyba'] ?? null) ? "<meta name=\"robots\" content=\"noindex\">\n" : '',
-            'adresa' => Py::escape($adresa . Py::regex('~(^|/)index\.html$~', '$1', $vystup)),
+            'adresa' => Py::escape($strana),
             'obrazok' => Py::pravda($obrazok) ? Py::escape(Sablona::absolutna($weby, (string) $obrazok)) : '',
             'base' => $base,
             'css' => $css,
-            'obsah' => Sablona::dopln($obsah, Texty::sablona($this->polia(), (string) $s['sablona'], $prepis)
+            'obsah' => Sablona::dopln($obsah, Texty::sablona($this->polia(), (string) $s['sablona'], $prepis, (string) self::povinne(self::povinne($weby, 'klub'), 'adresa'), $strana)
                 + (is_array($s['vlastna'] ?? null) ? VlastnaStranka::hodnoty($s['vlastna'], $weby) : []), $weby) . $vlozene,
             'weby' => $webyJson,
             'skripty' => $skripty,

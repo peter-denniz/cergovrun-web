@@ -182,7 +182,7 @@ final class SablonaVlastnej
         $n = $i + 1;
         return '<fieldset class="blok"><legend>Blok ' . $n . '</legend>'
             . $text('nadpis', 'Nadpis', VlastnaFormular::MAX['nadpis'])
-            . self::pole($id('text'), 'Text', '<div class="nastroje" data-pre="' . $id('text') . '" data-bez-nadpisu hidden></div><textarea id="' . $id('text')
+            . self::pole($id('text'), 'Text', Sablony::panelEditora($id('text'), $subory, true) . '<textarea id="' . $id('text')
                 . '" name="' . $meno('text') . '" rows="6">' . $e($b['text']) . '</textarea><small class="male">Odseky, tučné, kurzíva, odkaz, zoznam. '
                 . 'Bez značiek: prázdny riadok = nový odsek.</small>', $ch('text'))
             . self::pole($id('obrazok'), 'Obrázok z knižnice', $vyber('obrazok', $obrazky, '— bez obrázka —'), $ch('obrazok'))

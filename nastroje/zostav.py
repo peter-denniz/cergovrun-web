@@ -115,14 +115,20 @@ def hodnota_pola(prepis: dict, pole: str, predvolene: str) -> str:
     return v if isinstance(v, str) and v != "" else predvolene
 
 
-def texty_sablony(zdroj: Path, sablona: str, prepis: dict) -> dict:
-    """Hodnoty značiek {{t pole}} šablóny: typ html sa vkladá ako je (čistí ho administrácia pri ukladaní),
-    ostatné sa escapujú a pevná medzera ide ako &nbsp;."""
+def odkazy_v_texte(text: str, klub: str, strana: str) -> str:
+    """Text z editora (HTML vyčistené administráciou): súbor z knižnice médií `media/subory/…` ide na adresu webu klubu
+    (médiá sú len tam) a kotva `#id` na adresu stránky (stránka v podpriečinku má <base>, ktorá by kotvu poslala na koreň webu)."""
+    return text.replace('<a href="media/subory/', '<a href="' + html.escape(klub) + 'media/subory/').replace('<a href="#', '<a href="' + html.escape(strana) + '#')
+
+
+def texty_sablony(zdroj: Path, sablona: str, prepis: dict, klub: str = "", strana: str = "") -> dict:
+    """Hodnoty značiek {{t pole}} šablóny: typ html sa vkladá ako je (čistí ho administrácia pri ukladaní, odkazy na súbory
+    a kotvy prepíše odkazy_v_texte), ostatné sa escapujú a pevná medzera ide ako &nbsp;."""
     polia = nacitaj(Path(zdroj) / "stranky" / "polia.json").get("sablony", {}).get(sablona, {}).get("polia", [])
     von = {}
     for p in polia:
         v = hodnota_pola(prepis, p["id"], p["predvolene"])
-        von["t " + p["id"]] = v if p["typ"] == "html" else html.escape(v).replace(" ", "&nbsp;")
+        von["t " + p["id"]] = (odkazy_v_texte(v, klub, strana) if klub else v) if p["typ"] == "html" else html.escape(v).replace(" ", "&nbsp;")
     return von
 
 
@@ -146,6 +152,7 @@ def stranka(ram: str, web: str, s: dict, weby: dict, zdroj: Path, obrazok: str =
         # stránka v podpriečinku (novinky/) berie spoločné súbory a dáta z koreňa webu
         base = f'<base href="{"../" * hlbka}">\n' if hlbka else ""
     obrazok = s.get("obrazok", obrazok)
+    strana = adresa + re.sub(r"(^|/)index\.html$", r"\1", s["vystup"])
     prepis = prepisy_stranky(zdroj, web, s["vystup"])
     if prepis.get("obrazok"):
         obrazok = "klub " + prepis["obrazok"]  # knižnica médií a galéria sú na webe klubu
@@ -154,11 +161,11 @@ def stranka(ram: str, web: str, s: dict, weby: dict, zdroj: Path, obrazok: str =
         "titul": html.escape(hodnota_pola(prepis, "titul", s["titul"])),
         "popis": html.escape(hodnota_pola(prepis, "popis", s["popis"])),
         "hlava": '<meta name="robots" content="noindex">\n' if s.get("chyba") else "",
-        "adresa": html.escape(adresa + re.sub(r"(^|/)index\.html$", r"\1", s["vystup"])),
+        "adresa": html.escape(strana),
         "obrazok": html.escape(absolutna(weby, obrazok)) if obrazok else "",
         "base": base,
         "css": "".join(f'<link rel="stylesheet" href="stranky/{c}">\n' for c in s.get("css", [])),
-        "obsah": dopln(obsah, {**texty_sablony(zdroj, s["sablona"], prepis), **(hodnoty_vlastnej(s["vlastna"], weby) if "vlastna" in s else {})}, weby),
+        "obsah": dopln(obsah, {**texty_sablony(zdroj, s["sablona"], prepis, weby["klub"]["adresa"], strana), **(hodnoty_vlastnej(s["vlastna"], weby) if "vlastna" in s else {})}, weby),
         "weby": weby_json,
         "skripty": "".join(f'<script src="stranky/{j}"></script>\n' for j in s.get("js", [])),
     }
@@ -262,6 +269,7 @@ def hodnoty_vlastnej(v: dict, weby: dict) -> dict:
     ostatné sa escapujú; obrázky a súbory sú z knižnice na webe klubu, preto úplná adresa klubu."""
     e = html.escape
     klub = weby["klub"]["adresa"]
+    strana = weby.get(v.get("web"), weby["klub"])["adresa"] + v["slug"] + "/"
     uvod = _text(v, "uvod")
     bloky = ""
     for b in bloky_vlastnej(v):
@@ -271,7 +279,7 @@ def hodnoty_vlastnej(v: dict, weby: dict) -> dict:
         if b["obrazok"]:
             casti.append(f'<figure class="vl-obr"><img src="{e(klub + b["obrazok"])}" alt="{e(b["alt"])}" loading="lazy" decoding="async"></figure>')
         if b["text"]:
-            casti.append(f'<div class="vl-text">{b["text"]}</div>')
+            casti.append(f'<div class="vl-text">{odkazy_v_texte(b["text"], klub, strana)}</div>')
         akcie = []
         if b["odkaz"]:
             akcie.append(f'<a class="ghost" href="{e(b["odkaz"])}">{e(b["odkaz_text"] or b["odkaz"])}</a>')
