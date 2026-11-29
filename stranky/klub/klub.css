@@ -85,7 +85,8 @@ p.txt{color:var(--mute);max-width:52ch;margin:0 0 18px;font-size:15px}
 .psk{margin:0;background:#fff;color:#1d4f91;border:1px solid #c9ced6;border-radius:2px;padding:clamp(16px,3vw,28px);font-family:Arial,"Helvetica Neue",sans-serif;display:flex;flex-direction:column;gap:2px;max-width:640px}
 .psk-top{display:flex;justify-content:space-between;gap:16px;align-items:center;margin-bottom:18px;flex-wrap:wrap}
 .psk-kraj{display:flex;align-items:center;gap:14px;padding-right:18px;border-right:2px solid #1d4f91}
-.psk-erb{width:56px;height:66px;border:1px dashed #9aa6b8;border-radius:0 0 28px 28px;display:flex;align-items:center;justify-content:center;font-size:10px;color:#6b7a90;text-align:center}
+/* erb PSK z dizajn manuálu (spolocne/grafika/erb-psk.svg, pomer 71:79,6); text „erb PSK“ v značke je len zástupný, skrytý */
+.psk-erb{flex:none;width:56px;height:63px;background:url("../../spolocne/grafika/erb-psk.svg") center/contain no-repeat;font-size:0;color:transparent;overflow:hidden}
 .psk-kraj b{font-size:clamp(15px,2vw,20px);line-height:1.15;font-weight:700}
 .psk-vyzva{display:flex;flex-direction:column;align-items:flex-end;line-height:1.1;color:#e3242b;font-weight:700;font-size:clamp(14px,1.8vw,18px)}
 .psk-vyzva b:first-child{font-size:1.3em}
