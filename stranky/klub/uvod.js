@@ -37,4 +37,32 @@ function zvacsenie(fotky){
  });
  d.addEventListener("keydown",e=>{if(e.key==="ArrowLeft")ukaz(i-1);else if(e.key==="ArrowRight")ukaz(i+1)});
 }
+
+/* Tlačidlo „Pokračuj“: hero vyplní prvú obrazovku, tlačidlo pomaly posunie o kúsok nadol (začiatok ďalšej sekcie,
+   nech je v administrácii prvá ktorákoľvek, dorazí do polovice obrazovky) a skryje sa; na vrchu stránky sa ukáže znova. */
+pokracuj();
+function pokracuj(){
+ const hero=document.querySelector("#v-home .hero");let dalsia=hero&&hero.nextElementSibling;
+ while(dalsia&&dalsia.tagName!=="SECTION")dalsia=dalsia.nextElementSibling;
+ if(!dalsia)return;
+ const hl=document.querySelector("header.top"),vyska=()=>{if(hl)document.documentElement.style.setProperty("--hlavicka",hl.offsetHeight+"px")};
+ vyska();addEventListener("resize",vyska);
+ const b=document.createElement("button");b.type="button";b.className="dalej";
+ b.innerHTML=`<span>Pokračuj</span><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg>`;
+ document.body.append(b);
+ const HORE=40,TRVANIE=1600;let anim=null; // pomalý posun, nech vynikne animácia mapy na pozadí
+ const nastav=()=>{const skry=scrollY>HORE||anim!==null;b.classList.toggle("skry",skry);b.inert=skry}; // skryté nie je ani v poradí Tab
+ nastav();addEventListener("scroll",nastav,{passive:true});
+ const zastav=()=>{if(anim!==null){cancelAnimationFrame(anim);anim=null;nastav()}};
+ ["wheel","touchstart","keydown"].forEach(u=>addEventListener(u,zastav,{passive:true})); // používateľ prevezme posun
+ b.addEventListener("click",()=>{
+  const ciel=Math.max(0,dalsia.getBoundingClientRect().top+scrollY-innerHeight*.5),start=scrollY;
+  if(matchMedia("(prefers-reduced-motion: reduce)").matches){scrollTo({top:ciel,behavior:"instant"});return}
+  let t0=null;
+  const krok=t=>{if(t0===null)t0=t;const p=Math.min(1,(t-t0)/TRVANIE),e=p<.5?4*p*p*p:1-Math.pow(-2*p+2,3)/2;
+   scrollTo({top:start+(ciel-start)*e,behavior:"instant"}); // html má scroll-behavior:smooth
+   if(p<1)anim=requestAnimationFrame(krok);else{anim=null;nastav()}};
+  anim=requestAnimationFrame(krok);nastav();
+ });
+}
 })();

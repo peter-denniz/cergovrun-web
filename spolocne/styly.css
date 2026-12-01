@@ -104,6 +104,23 @@ header.top nav a.zvyraznene:hover{color:var(--ink)}
  .hero-logo{width:150px}
  .hero .lab{order:3}
 }
+/* úvod klubu: hero vyplní prvú obrazovku (ďalšia sekcia až pod okrajom), na desktope na strede;
+   --hlavicka nastavuje uvod.js podľa skutočnej výšky hlavičky */
+#v-home .hero{min-height:calc(100svh - var(--hlavicka,60px));padding-block:clamp(24px,5vh,56px);justify-content:center;align-items:center;text-align:center}
+#v-home .hero p{margin-inline:auto}
+/* mobil: blok vpravo, zvisle k stredu, vo voľnom mieste vedľa trate na pozadí (trať vedie vľavo a hore) */
+@media (max-width:700px){
+ #v-home .hero{--blok:min(220px,58vw);min-height:calc(100svh - var(--hlavicka,57px));justify-content:center;align-items:flex-end;padding-block:24px 110px;padding-right:max(34px,env(safe-area-inset-right,0px))}
+ #v-home .hero p,#v-home .hero .lab{width:var(--blok);max-width:none;margin:0}
+ #v-home .hero-logo{width:150px;margin-right:calc((var(--blok) - 150px)/2)}
+}
+/* plávajúce tlačidlo „Pokračuj“ na úvode (vytvára ho uvod.js) */
+.dalej{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom,0px));z-index:30;transform:translateX(-50%);display:inline-flex;align-items:center;gap:10px;font:500 13px var(--body);letter-spacing:.16em;text-transform:uppercase;color:var(--ink);background:rgb(24 32 25 / .72);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);border:1px solid var(--rule);border-radius:999px;padding:15px 24px 15px 28px;min-height:52px;cursor:pointer;transition:opacity .35s,transform .35s,border-color .2s}
+.dalej:hover{border-color:var(--ink)}
+.dalej svg{width:18px;height:18px;animation:dalej-skok 1.8s ease-in-out infinite}
+.dalej.skry{opacity:0;transform:translate(-50%,12px);pointer-events:none;visibility:hidden;transition:opacity .35s,transform .35s,visibility 0s .35s}
+@keyframes dalej-skok{0%,100%{transform:translateY(0)}50%{transform:translateY(3px)}}
+@media (prefers-reduced-motion:reduce){.dalej svg{animation:none}}
 .hero .acts{display:flex;gap:14px 28px;flex-wrap:wrap;align-items:center}
 .nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));border-top:1px solid var(--line);margin-top:clamp(40px,8vh,90px)}
 .nums div{padding:18px 18px 0 0;display:flex;flex-direction:column;gap:4px}
